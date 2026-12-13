@@ -243,6 +243,7 @@ var DEV_MANIFEST = [
   "js/diagramly/Pages.js",
   "js/diagramly/PanelHost.js",
   "js/diagramly/PreviewDialog.js",
+  "js/diagramly/PathsExplorer.js",
   "js/diagramly/PropertiesLayout.js",
   "js/diagramly/RemoteFile.js",
   "js/diagramly/RemoteLibrary.js",

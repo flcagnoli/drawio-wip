@@ -341,6 +341,7 @@ mxscript(drawDevUrl + 'js/diagramly/UsedShapes.js');
 mxscript(drawDevUrl + 'js/diagramly/PanelHost.js');
 mxscript(drawDevUrl + 'js/diagramly/TouchSupport.js');
 mxscript(drawDevUrl + 'js/diagramly/PreviewDialog.js');
+mxscript(drawDevUrl + 'js/diagramly/PathsExplorer.js');
 mxscript(drawDevUrl + 'js/diagramly/TemplateBrowser.js');
 mxscript(drawDevUrl + 'js/diagramly/StartScreen.js');
 mxscript(drawDevUrl + 'js/diagramly/EditStyle.js');

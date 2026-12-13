@@ -1,3 +1,9 @@
+12-DEC-2023: PathsExplorer.js integration
+- Adds PathsExplorer.js to build.xml, Devel.js and service-worker.js
+- Add Editor.pathsImage to Editor.js
+- Add translation for paths to dia.txt(paths=Paths)
+- Add just paths button to Toolbar.js
+
 07-DEC-2026: 32.8.3
 
 - Locks the settings that the company configuration of draw.io Desktop enforces (#2038)
