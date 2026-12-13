@@ -2,7 +2,9 @@
 
 ## About
 
-draw.io is a configurable diagramming and whiteboarding application, jointly owned and developed by draw.io Ltd (previously named JGraph) and draw.io AG. We also run a production deployment at https://app.diagrams.net.
+draw.io is a configurable diagramming and whiteboarding application. This repository is copy of https://github.com/jgraph/draw.io, just to integrate a paths explorer (see Contributions).
+
+See complete functional demo at https://flcagnoli.github.io/drawio
 
 ## License
 
@@ -20,7 +22,7 @@ We make no copyright claim on diagrams you create with this software.
 
 ## Contributions
 
-We do not accept pull requests. The project is developed entirely by the core team.
+Because the original repository, https://github.com/jgraph/draw.io, do not accept pull requests, this repository is just a copy to integrate the paths explorer (PathsExplorer.js). 
 
 ## Scope
 
@@ -32,15 +34,7 @@ For issues or questions about the editor in any draw.io product, the issue track
 
 ## Running
 
-This repository is a test version of draw.io, for evaluating draw.io and trying it out. A paid production version is available for production deployments.
-
-Options for running the test version:
-
-- Fork this repository and [publish to GitHub Pages](https://help.github.com/categories/github-pages-basics/) for an [editor](https://jgraph.github.io/drawio/src/main/webapp/index.html) without integrations
-- Use the [Docker image](https://github.com/jgraph/docker-drawio)
-- Use the packaged .war files on the [releases page](https://github.com/jgraph/draw.io/releases)
-
-For the desktop app, download [draw.io Desktop](https://get.diagrams.net).
+Fork or copy this repository and configure GitHub Pages, there is a static.yml to deploy src/main/webapp as Pages form the main branch.
 
 ## Supported Browsers
 
