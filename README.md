@@ -34,7 +34,7 @@ For issues or questions about the editor in any draw.io product, the issue track
 
 ## Running
 
-Fork or copy this repository and configure GitHub Pages, there is a static.yml to deploy src/main/webapp as Pages form the dev branch.
+Fork or copy this repository and configure GitHub Pages, there is a static.yml to deploy src/main/webapp as Pages form the main branch.
 
 ## Supported Browsers
 
