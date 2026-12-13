@@ -82,6 +82,11 @@ Toolbar.prototype.init = function()
 	layoutMenu.setAttribute('data-min-width', minWidth - 120);
 	this.layoutMenuElt = layoutMenu;
 
+	var pathsButton = this.editorUi.addButton(Editor.pathsImage, mxResources.get('paths'), mxUtils.bind(this, function () {
+		new PathsExplorer(this.editorUi.editor.graph, mxUtils.bind(this, function () { })).openDialog();
+	}), this.container);
+	pathsButton.setAttribute('data-min-width', minWidth - 120);
+
 	this.editorUi.dependsOnLanguage(mxUtils.bind(this, function()
 	{
 		if (this.edgeShapeMenu != null)

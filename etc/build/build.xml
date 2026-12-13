@@ -539,6 +539,7 @@ OUTPUT FILES (in src/main/webapp/js/):
 				<file name="PanelHost.js" />
 				<file name="TouchSupport.js" />
 				<file name="PreviewDialog.js" />
+				<file name="PathsExplorer.js" />
 				<file name="TemplateBrowser.js" />
 				<file name="StartScreen.js" />
 				<file name="EditStyle.js" />
@@ -676,6 +677,7 @@ OUTPUT FILES (in src/main/webapp/js/):
 				<file name="PanelHost.js" />
 				<file name="TouchSupport.js" />
 				<file name="PreviewDialog.js" />
+				<file name="PathsExplorer.js" />
 				<file name="TemplateBrowser.js" />
 				<file name="StartScreen.js" />
 				<file name="EditStyle.js" />
