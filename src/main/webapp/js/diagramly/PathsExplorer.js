@@ -190,6 +190,48 @@ PathsExplorer.prototype.isReducedMotion = function () {
 		'(prefers-reduced-motion: reduce)').matches;
 };
 
+/*
+ * Fast strip HTML tags for labels, also non-breaking space entities 
+*/
+PathsExplorer.prototype.fastStripHtml = function (html) {
+	if (html && html.length && html.length > 0) {
+		return html
+			.replace(/<[^>]*>/g, " ")        // strip HTML tags
+			.replace(/%[^%]*%/g, " ")        // placeholders
+			.replace(/&nbsp;|&#160;/gi, " ") // replace non-breaking space entities
+			.replace(/\s+/g, " ")            // collapse repeated whitespace
+			.trim();
+	}
+
+	return null;
+}
+
+PathsExplorer.prototype.getValue = function (value) {
+	if (!value) {
+		return null;
+	}
+	if (typeof value === "string") {
+		if (value.trim().length > 0) {
+			return this.fastStripHtml(value);
+		}
+		return null;
+	} else if (typeof value === "object") {
+		if (value.attributes && value.attributes.label && value.attributes.label.textContent && 
+			value.attributes.label.textContent.length > 0) {
+			var label = value.attributes.label.textContent;
+			for (var index = 0; index < value.attributes.length; index++) {
+				const attribute = value.attributes[index];
+				if (attribute.textContent && attribute.textContent.length > 0 && attribute.name 
+					&& attribute.name.length > 0) {
+					label = label.replaceAll('%' + attribute.name + '%', attribute.textContent);
+				}
+			}
+			return this.fastStripHtml(label);
+		}
+	}
+	return null;
+}
+
 /**
  * Opens a full-screen modal dialog and renders a read-only copy 
  * of the current editor graph inside it. Needs binding because it
@@ -355,10 +397,11 @@ PathsExplorer.prototype.createPathMaps = function (mxGraphModel) {
 		mxCellMap.set(mxCell.id, mxCell);
 
 		if (mxCell.isEdge()) {
+			const label = mxCell.getValue() ? this.getValue(mxCell.getValue()) : null;
 			const source = mxCell.source ? mxCell.source.getId() : null;
 			const target = mxCell.target ? mxCell.target.getId() : null;
 
-			const pathEdge = this.createPathEdge(mxCell.getId(), null, mxCell.getStyle(), index, source, target);
+			const pathEdge = this.createPathEdge(mxCell.getId(), label, mxCell.getStyle(), index, source, target);
 			pathEdgeMap.set(pathEdge.id, pathEdge);
 		} else if (mxCell.isVertex()) {
 			mxCellVertexMap.set(mxCell.getId(), mxCell);
@@ -369,7 +412,8 @@ PathsExplorer.prototype.createPathMaps = function (mxGraphModel) {
 		if (mxCell.getParent() && mxCell.getValue()) {
 			const pathEdge = pathEdgeMap.get(mxCell.getParent().getId());
 			if (pathEdge) {
-				pathEdge.label = mxCell.getValue();
+				const label = mxCell.getValue() ? this.getValue(mxCell.getValue()) : null;
+				pathEdge.label = label;
 			}
 		}
 	}
@@ -381,7 +425,8 @@ PathsExplorer.prototype.createPathMaps = function (mxGraphModel) {
 			if (mxCell) {
 				var pathNode = pathNodeMap.get(mxCell.getId());
 				if (!pathNode) {
-					pathNode = this.createPathNode(mxCell.getId(), mxCell.getValue(), mxCell.getStyle(), index++);
+					const label = mxCell.getValue() ? this.getValue(mxCell.getValue()) : null;
+					pathNode = this.createPathNode(mxCell.getId(), label, mxCell.getStyle(), index++);
 					pathNodeMap.set(pathNode.id, pathNode);
 				}
 				pathNode.sources.push(pathEdge);
@@ -395,7 +440,8 @@ PathsExplorer.prototype.createPathMaps = function (mxGraphModel) {
 			if (mxCell) {
 				var pathNode = pathNodeMap.get(mxCell.getId());
 				if (!pathNode) {
-					pathNode = this.createPathNode(mxCell.getId(), mxCell.getValue(), mxCell.getStyle(), index++);
+					const label = mxCell.getValue() ? this.getValue(mxCell.getValue()) : null;
+					pathNode = this.createPathNode(mxCell.getId(), label, mxCell.getStyle(), index++);
 					pathNodeMap.set(pathNode.id, pathNode);
 				}
 				pathNode.targets.push(pathEdge);
