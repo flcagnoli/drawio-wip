@@ -12,7 +12,7 @@ function PathsExplorer(srouceGraph, onClose) {
 	this.pathArrays = null;
 	this.linearPathArrays = null;
 
-	this.maxDepth = 70;
+	this.maxDepth = 50;
 	this.maxVisited = 2;
 	this.duration = 1;
 	this.speed = 0.6;
@@ -41,15 +41,18 @@ PathsExplorer.prototype.play = function () {
 				if (svgElement) {
 					this.pathMaps = this.createPathMaps(this.graph.getModel());
 					this.linkPathsMaps(svgElement, this.pathMaps);
+					console.log(this.pathMaps);
 				}
 			}
 
 			if (!this.pathArrays && this.pathMaps) {
 				this.pathArrays = this.createPathArrays(this.pathMaps, this.maxDepth, this.maxVisited, this.duration);
+				console.log(this.pathArrays);
 			}
 
 			if (!this.linearPathArrays && this.pathArrays) {
 				this.linearPathArrays = this.createLinearPathArrays(this.pathArrays);
+				console.log(this.linearPathArrays);
 			}
 
 			if (!this.playing) {
