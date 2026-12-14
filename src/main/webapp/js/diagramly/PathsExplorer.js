@@ -12,6 +12,11 @@ function PathsExplorer(srouceGraph, onClose) {
 	this.pathArrays = null;
 	this.linearPathArrays = null;
 
+	this.maxDepth = 70;
+	this.maxVisited = 2;
+	this.duration = 1;
+	this.speed = 0.6;
+
 	this.onClose = onClose;
 	this.closed = false;
 	this.playing = false;
@@ -27,27 +32,34 @@ function PathsExplorer(srouceGraph, onClose) {
  */
 PathsExplorer.prototype.play = function () {
 
-	// TODO: play
-	if (!this.pathMaps) {
-		console.log(this.graph.getModel());
-		this.pathMaps = this.createPathMaps(this.graph.getModel());
-		console.log(this.pathMaps);
-	}
-	if (!this.pathArrays) {
-		this.pathArrays = this.createPathArrays(this.pathMaps, 70, 2, 1);
-		console.log(this.pathArrays);
-	}
-	if (!this.linearPathArrays) {
-		this.linearPathArrays = this.createLinearPathArrays(this.pathArrays);
-		console.log(this.linearPathArrays);
-	}
+	if (this.graphContainer) {
+		const svgElement = this.graphContainer.querySelector('svg');
+		if (svgElement) {
 
-	if (!this.playing) {
-		this.playing = true;
-		console.log('playing');
-	} else {
-		console.log('play');
-		this.playing = false;
+			if (!this.pathMaps) {
+				const svgElement = this.graphContainer.querySelector('svg');
+				if (svgElement) {
+					this.pathMaps = this.createPathMaps(this.graph.getModel());
+					this.linkPathsMaps(svgElement, this.pathMaps);
+				}
+			}
+
+			if (!this.pathArrays && this.pathMaps) {
+				this.pathArrays = this.createPathArrays(this.pathMaps, this.maxDepth, this.maxVisited, this.duration);
+			}
+
+			if (!this.linearPathArrays && this.pathArrays) {
+				this.linearPathArrays = this.createLinearPathArrays(this.pathArrays);
+			}
+
+			if (!this.playing) {
+				if (this.linearPathArrays) {
+					this.playing = this.playLinearPathArrays(svgElement, this.linearPathArrays, this.speed);
+				}
+			} else {
+				svgElement.setCurrentTime(0);
+			}
+		}
 	}
 }
 
@@ -150,6 +162,25 @@ PathsExplorer.prototype.openDialog = function () {
 		this.graph.hiddenTags = (this.sourceGraph.hiddenTags != null) ? this.sourceGraph.hiddenTags.slice() : [];
 		this.graph.setMeasureScale(this.sourceGraph.measureScale);
 
+		// TODO: review cell renderer for data-cell-id
+		var cellRenderer = this.graph.cellRenderer;
+		var setCellId = function (state, shape) {
+			if (state != null && state.cell != null && state.cell.id != null &&
+				shape != null && shape.node != null) {
+				shape.node.setAttribute('data-cell-id', state.cell.id);
+			}
+		};
+		var initializeShape = cellRenderer.initializeShape;
+		cellRenderer.initializeShape = function (state) {
+			initializeShape.apply(this, arguments);
+			setCellId(state, state.shape);
+		};
+		// var initializeLabel = cellRenderer.initializeLabel;
+		// cellRenderer.initializeLabel = function (state, shape) {
+		// 	initializeLabel.apply(this, arguments);
+		// 	setCellId(state, shape);
+		// };
+
 		var xmlDocument = mxUtils.createXmlDocument();
 		var node = new mxCodec(xmlDocument).encode(this.sourceGraph.getModel());
 		xmlDocument.appendChild(node);
@@ -169,19 +200,7 @@ PathsExplorer.prototype.openDialog = function () {
  * on external `mxUtils` and `mxEvent`
  */
 PathsExplorer.prototype.handleKeys = function (evt) {
-	var active = document.activeElement;
-
-	var getButtons = function () {
-		var buttons = this.container.getElementsByTagName('button');
-		var result = [];
-		for (var i = 0; i < buttons.length; i++) {
-			if (!buttons[i].disabled && buttons[i].getClientRects().length > 0 &&
-				mxUtils.getCurrentStyle(buttons[i]).visibility != 'hidden') {
-				result.push(buttons[i]);
-			}
-		}
-		return result;
-	};
+	const active = document.activeElement;
 
 	if (!mxEvent.isControlDown(evt) && !mxEvent.isMetaDown(evt)) {
 		if (evt.keyCode == 27 /* Escape */) {
@@ -191,11 +210,19 @@ PathsExplorer.prototype.handleKeys = function (evt) {
 		} else if (evt.keyCode == 9 && !mxEvent.isControlDown(evt) &&
 			!mxEvent.isMetaDown(evt) && !mxEvent.isAltDown(evt)) {
 
-			var buttons = getButtons();
+			const buttons = [];
+			const buttonElements = this.container.getElementsByTagName('button');
+			for (var index = 0; index < buttonElements.length; index++) {
+				if (!buttonElements[index].disabled && buttonElements[index].getClientRects().length > 0 &&
+					mxUtils.getCurrentStyle(buttonElements[index]).visibility != 'hidden') {
+					buttons.push(buttonElements[index]);
+				}
+			}
+
 			if (buttons.length > 0) {
-				var n = buttons.length;
-				var i = mxUtils.indexOf(buttons, active);
-				var back = mxEvent.isShiftDown(evt);
+				const n = buttons.length;
+				const i = mxUtils.indexOf(buttons, active);
+				const back = mxEvent.isShiftDown(evt);
 				buttons[(i < 0) ? ((back) ? n - 1 : 0) :
 					(i + ((back) ? n - 1 : 1)) % n].focus();
 			}
@@ -488,42 +515,6 @@ PathsExplorer.prototype.createPathNode = function (id, label, style, order, path
 }
 
 /**
- * Link path maps to SVG paths
- */
-PathsExplorer.prototype.linkPathMaps = function linkGraphMaps(svgElement, pathMaps) {
-	for (const [key, pathNode] of pathMaps.pathNodeMap) {
-
-		var nodeElement = svgElement.querySelector('g[data-cell-id="' + pathNode.id + '"]');
-		if (nodeElement) {
-			const path = getNodePath(svgElement, nodeElement);
-			if (path) {
-				pathNode.path = path;
-			}
-		}
-
-		for (const pathEdge of pathNode.sources) {
-			const pathElement = svgElement.querySelector('g[data-cell-id="' + pathEdge.id + '"] path');
-			if (pathElement) {
-				const path = pathElement.getAttribute('d');
-				if (path) {
-					pathEdge.path = path;
-				}
-			}
-		}
-
-		for (const pathEdge of pathNode.targets) {
-			const pathElement = svgElement.querySelector('g[data-cell-id="' + pathEdge.id + '"] path');
-			if (pathElement) {
-				const path = pathElement.getAttribute('d');
-				if (path) {
-					pathEdge.path = path;
-				}
-			}
-		}
-	}
-}
-
-/**
  * Create path arrays
  */
 PathsExplorer.prototype.createPathArrays = function (pathMaps, maxDepth = Infinity, maxVisited = Infinity, duration = 1) {
@@ -580,7 +571,7 @@ PathsExplorer.prototype.createPathArrays = function (pathMaps, maxDepth = Infini
 	}
 
 	return { 'nodes': nodeArrays, 'durations': durationArrays, 'paths': pathArrays };
-}
+};
 
 /**
  * Create linear path arrays
@@ -621,24 +612,85 @@ PathsExplorer.prototype.createLinearPathArrays = function (pathArrays) {
 		return [...visits.entries()];
 	});
 	return { 'labels': linearLabelArray, 'paths': linearPathArray, 'durations': linearDurationArray, 'visits': linearVisitArray };
-}
+};
 
 /**
- * Insert dots with their animation montion
+ * Link path maps to SVG paths
  */
-PathsExplorer.prototype.insertPathDots = function (mxDiagramId, svgElement, paths, durations, speed = 0.6) {
+PathsExplorer.prototype.linkPathsMaps = function (svgElement, pathMaps) {
+	for (const [key, pathNode] of pathMaps.pathNodeMap) {
+
+		const nodeElement = svgElement.querySelector('g[data-cell-id="' + pathNode.id + '"]');
+		if (nodeElement) {
+			const path = this.getNodePath(svgElement, nodeElement);
+			if (path) {
+				pathNode.path = path;
+			}
+		}
+
+		for (const pathEdge of pathNode.sources) {
+			const pathElements = svgElement.querySelectorAll('g[data-cell-id="' + pathEdge.id + '"]>path');
+			const pathElement = pathElements.length > 2 ? pathElements[1] : pathElements[0];
+			if (pathElement) {
+				const path = pathElement.getAttribute('d');
+				if (path) {
+					pathEdge.path = path;
+				}
+			}
+		}
+		for (const pathEdge of pathNode.targets) {
+			const pathElements = svgElement.querySelectorAll('g[data-cell-id="' + pathEdge.id + '"]>path');
+			const pathElement = pathElements.length > 2 ? pathElements[1] : pathElements[0];
+			if (pathElement) {
+				const path = pathElement.getAttribute('d');
+				if (path) {
+					pathEdge.path = path;
+				}
+			}
+		}
+	}
+};
+
+/*
+ * Get the path for a SVG node elements
+*/
+PathsExplorer.prototype.getNodePath = function (svgElement, nodeElement) {
+	const targetElement = nodeElement;
+	if (nodeElement != null) {
+		const bbox = nodeElement.getBBox();
+		const point = svgElement.createSVGPoint();
+		point.x = bbox.x + bbox.width / 2;
+		point.y = bbox.y + bbox.height / 2;
+
+		const ctm = nodeElement.getCTM();
+		const absolute = point.matrixTransform(ctm);
+		const path = 'M ' + absolute.x + ' ' + (absolute.y);
+
+		return path;
+	}
+	return null;
+};
+
+
+/**
+ * Play linear path arrays by adding circles with animations
+ */
+PathsExplorer.prototype.playLinearPathArrays = function (svgElement, linearPathArrays, speed = 0.6) {
+	const paths = linearPathArrays.paths;
+	const durations = linearPathArrays.durations;
+
 	var groupElement = svgElement.querySelector('svg>g');
 	if (!groupElement) {
 		groupElement = svgElement;
 	}
 	if (groupElement) {
-		var dotsGroupElement = groupElement.querySelector('g[data-cell-id="' + mxDiagramId + '-dots"]'); // TODO: evaluate unique id
-		if (!dotsGroupElement) {
-			dotsGroupElement = document.createElementNS('http://www.w3.org/2000/svg', 'g');
-			dotsGroupElement.setAttribute('data-cell-id', mxDiagramId + '-dots');
-			groupElement.appendChild(dotsGroupElement);
+		var playGroupElement = groupElement.querySelector('g[data-cell-id="path-explorer-play"]');
+		if (!playGroupElement) {
+			playGroupElement = document.createElementNS('http://www.w3.org/2000/svg', 'g');
+			playGroupElement.setAttribute('data-cell-id', 'path-explorer-play');
+			groupElement.appendChild(playGroupElement);
 		} else {
-			dotsGroupElement.replaceChildren();
+			return false;
 		}
 
 		const defsElement = document.createElementNS('http://www.w3.org/2000/svg', 'defs');
@@ -646,20 +698,20 @@ PathsExplorer.prototype.insertPathDots = function (mxDiagramId, svgElement, path
 			const path = paths[index];
 
 			const pathElement = document.createElementNS('http://www.w3.org/2000/svg', 'path');
-			pathElement.setAttribute('id', mxDiagramId + '-dot-' + index + '-path');
+			pathElement.setAttribute('id', 'path-explorer-play-' + index + '-path');
 			pathElement.setAttribute('d', path);
 			defsElement.appendChild(pathElement);
-			// break; // TODO: debugging just the first
 		}
-		dotsGroupElement.appendChild(defsElement);
+		playGroupElement.appendChild(defsElement);
 
+		const playElements = [];
 		for (var index = 0; index < paths.length; index++) {
 			const duration = index < durations.length ? durations[index] : durations[durations.length];
 
-			const dotElement = document.createElementNS('http://www.w3.org/2000/svg', 'circle');
-			dotElement.setAttribute('data-cell-id', mxDiagramId + '-dot-' + index);
-			dotElement.setAttribute('r', '5');
-			dotElement.setAttribute('fill', '#ef4444');
+			const playElement = document.createElementNS('http://www.w3.org/2000/svg', 'circle');
+			playElement.setAttribute('data-cell-id', 'path-explorer-play-' + index);
+			playElement.setAttribute('r', '5');
+			playElement.setAttribute('fill', '#ef4444');
 
 			const animateMotionElement = document.createElementNS('http://www.w3.org/2000/svg', 'animateMotion');
 			animateMotionElement.setAttribute('dur', duration + 's');
@@ -668,15 +720,21 @@ PathsExplorer.prototype.insertPathDots = function (mxDiagramId, svgElement, path
 			animateMotionElement.setAttribute('rotate', 'auto');
 
 			const mpathElement = document.createElementNS('http://www.w3.org/2000/svg', 'mpath');
-			mpathElement.setAttribute('href', '#' + mxDiagramId + '-dot-' + index + '-path');
+			mpathElement.setAttribute('href', '#path-explorer-play-' + index + '-path');
 
 			animateMotionElement.appendChild(mpathElement);
-			dotElement.appendChild(animateMotionElement);
-			dotsGroupElement.appendChild(dotElement);
-			// break; // TODO: debugging just the first
+			playElement.appendChild(animateMotionElement);
+			playElements.push(playElement);
 		}
+
+		svgElement.setCurrentTime(0);
+		for (var index = 0; index < playElements.length; index++) {
+			playGroupElement.appendChild(playElements[index]);
+		}
+		return true;
 	}
-}
+	return false;
+};
 
 
 
