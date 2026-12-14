@@ -6,10 +6,16 @@ function PathsExplorer(srouceGraph, onClose) {
 	this.graph = null;
 
 	this.container = null;
+	this.graphContainer = null;
 
-	this.pathMaps = new Map();
-	this.pathArrays = [];
-	this.linearPathArrays = [];
+	this.pathMaps = null;
+	this.pathArrays = null;
+	this.linearPathArrays = null;
+
+	this.maxDepth = 70;
+	this.maxVisited = 2;
+	this.duration = 1;
+	this.speed = 0.6;
 
 	this.onClose = onClose;
 	this.closed = false;
@@ -22,6 +28,169 @@ function PathsExplorer(srouceGraph, onClose) {
 };
 
 /**
+ * Pay animations, needs binding because use it use `this.playing`
+ */
+PathsExplorer.prototype.play = function () {
+
+	if (this.graphContainer) {
+		const svgElement = this.graphContainer.querySelector('svg');
+		if (svgElement) {
+
+			if (!this.pathMaps) {
+				const svgElement = this.graphContainer.querySelector('svg');
+				if (svgElement) {
+					this.pathMaps = this.createPathMaps(this.graph.getModel());
+					this.linkPathsMaps(svgElement, this.pathMaps);
+				}
+			}
+
+			if (!this.pathArrays && this.pathMaps) {
+				this.pathArrays = this.createPathArrays(this.pathMaps, this.maxDepth, this.maxVisited, this.duration);
+			}
+
+			if (!this.linearPathArrays && this.pathArrays) {
+				this.linearPathArrays = this.createLinearPathArrays(this.pathArrays);
+			}
+
+			if (!this.playing) {
+				if (this.linearPathArrays) {
+					this.playing = this.playLinearPathArrays(svgElement, this.linearPathArrays, this.speed);
+				}
+			} else {
+				svgElement.setCurrentTime(0);
+			}
+		}
+	}
+}
+
+/**
+ * Opens a full-screen modal dialog and renders a read-only copy 
+ * of the current editor graph inside it. Needs binding because it
+ * use `this` mostly. Dependes on external `mxUtils`, `mxResources` and 
+ * `mxCodec`
+ */
+PathsExplorer.prototype.openDialog = function () {
+
+	// FIXME: keep tooltips
+	// if (this.sourceGraph.tooltipHandler != null) {
+	// 	this.sourceGraph.tooltipHandler.hide();
+	// }
+
+	if (!this.container) {
+		var zIndex = parseInt(mxUtils.getCurrentStyle(this.sourceGraph.container).zIndex);
+
+		this.container = document.createElement('div');
+		// this.container.id = "pathsContainer";
+		this.container.style.position = 'fixed';
+		this.container.style.left = '0px';
+		this.container.style.top = '0px';
+		this.container.style.width = '100%';
+		this.container.style.height = '100%';
+		this.container.style.overflow = 'hidden';
+		this.container.style.touchAction = 'none';
+		this.container.style.zIndex = (isNaN(zIndex)) ? 999 : Math.max(999, zIndex + 2);
+		this.container.style.userSelect = 'none';
+		this.container.style.fontFamily = 'Helvetica, Arial, sans-serif';
+		this.container.style.color = (Editor.isDarkMode()) ? '#e6e6e6' : '#333333';
+		this.container.style.backgroundColor = (Graph.isSafeCssColor(this.sourceGraph.background)) ?
+			this.sourceGraph.background : Editor.getDefaultPageBackgroundColor();
+		this.container.setAttribute('role', 'dialog');
+		this.container.setAttribute('aria-modal', 'true');
+		this.container.setAttribute('aria-label', mxResources.get('paths'));
+		this.container.setAttribute('tabindex', '-1');
+		this.container.style.outline = 'none';
+		this.container.style.outlineOffset = '-2px';
+		this.container.focus({ preventScroll: true });
+		document.body.appendChild(this.container);
+	}
+
+	if (!this.graphContainer) {
+		this.graphContainer = document.createElement('div');
+		this.graphContainer.style.position = 'absolute';
+		this.graphContainer.style.left = '0px';
+		this.graphContainer.style.top = '0px';
+		this.graphContainer.style.width = '100%';
+		this.graphContainer.style.height = '100%';
+		this.graphContainer.style.overflow = 'hidden';
+		this.container.appendChild(this.graphContainer);
+
+		var actions = document.createElement('div');
+		actions.style.position = 'absolute';
+		actions.style.right = '14px';
+		actions.style.top = '12px';
+		actions.style.display = 'flex';
+		actions.style.gap = '6px';
+		actions.style.zIndex = 1;
+		this.container.appendChild(actions);
+
+		var playBtn = this.createButton('\u25b6', mxResources.get('play'), this.play);
+		playBtn.style.fontSize = '14px';
+		actions.appendChild(playBtn);
+
+		var closeBtn = this.createButton('\u2715', mxResources.get('close'), this.close);
+		closeBtn.style.fontSize = '14px';
+		actions.appendChild(closeBtn);
+
+		window.addEventListener('keydown', this.handleKeys, true);
+	}
+
+	if (!this.graph) {
+		this.graph = new Graph(this.graphContainer, null, null, this.sourceGraph.getStylesheet());
+		this.graph.resetViewOnRootChange = false;
+		this.graph.foldingEnabled = false;
+		this.graph.gridEnabled = false;
+		this.graph.autoScroll = false;
+		this.graph.pageVisible = false;
+		this.graph.setTooltips(false);
+		this.graph.setConnectable(false);
+		this.graph.setPanning(true);
+		this.graph.panningHandler.ignoreCell = true;
+		this.graph.panningHandler.useLeftButtonForPanning = true;
+		this.graph.setEnabled(false);
+		this.graph.getFoldingImage = function () { return null; };
+		this.graph.click = function () { };
+		this.graph.dblClick = function () { };
+		this.graph.getLinkForCell = function () { return null; };
+		this.graph.background = this.sourceGraph.background;
+		this.graph.backgroundImage = this.sourceGraph.backgroundImage;
+		this.graph.shadowVisible = this.sourceGraph.shadowVisible;
+		this.graph.mathEnabled = this.sourceGraph.mathEnabled;
+		this.graph.adaptiveColors = this.sourceGraph.adaptiveColors;
+		this.graph.enableFlowAnimation = this.sourceGraph.enableFlowAnimation;
+		this.graph.shapeBackgroundColor = this.sourceGraph.shapeBackgroundColor;
+		this.graph.shapeForegroundColor = this.sourceGraph.shapeForegroundColor;
+		this.graph.hiddenTags = (this.sourceGraph.hiddenTags != null) ? this.sourceGraph.hiddenTags.slice() : [];
+		this.graph.setMeasureScale(this.sourceGraph.measureScale);
+
+		// TODO: review cell renderer for data-cell-id
+		var cellRenderer = this.graph.cellRenderer;
+		var setCellId = function (state, shape) {
+			if (state != null && state.cell != null && state.cell.id != null &&
+				shape != null && shape.node != null) {
+				shape.node.setAttribute('data-cell-id', state.cell.id);
+			}
+		};
+		var initializeShape = cellRenderer.initializeShape;
+		cellRenderer.initializeShape = function (state) {
+			initializeShape.apply(this, arguments);
+			setCellId(state, state.shape);
+		};
+		// var initializeLabel = cellRenderer.initializeLabel;
+		// cellRenderer.initializeLabel = function (state, shape) {
+		// 	initializeLabel.apply(this, arguments);
+		// 	setCellId(state, shape);
+		// };
+
+		var xmlDocument = mxUtils.createXmlDocument();
+		var node = new mxCodec(xmlDocument).encode(this.sourceGraph.getModel());
+		xmlDocument.appendChild(node);
+		new mxCodec(xmlDocument).decode(node, this.graph.getModel());
+		this.graph.view.validate();
+		this.fitAndCenter(this.graph);
+	}
+};
+
+/**
  * Handles the keys for the buttons in the given overlay: Tab and Shift+Tab
  * move the focus to the next or previous button and keep it in the overlay,
  * Enter and Space click the focused button. Returns true if the given
@@ -31,19 +200,7 @@ function PathsExplorer(srouceGraph, onClose) {
  * on external `mxUtils` and `mxEvent`
  */
 PathsExplorer.prototype.handleKeys = function (evt) {
-	var active = document.activeElement;
-
-	var getButtons = function () {
-		var buttons = this.container.getElementsByTagName('button');
-		var result = [];
-		for (var i = 0; i < buttons.length; i++) {
-			if (!buttons[i].disabled && buttons[i].getClientRects().length > 0 &&
-				mxUtils.getCurrentStyle(buttons[i]).visibility != 'hidden') {
-				result.push(buttons[i]);
-			}
-		}
-		return result;
-	};
+	const active = document.activeElement;
 
 	if (!mxEvent.isControlDown(evt) && !mxEvent.isMetaDown(evt)) {
 		if (evt.keyCode == 27 /* Escape */) {
@@ -53,11 +210,19 @@ PathsExplorer.prototype.handleKeys = function (evt) {
 		} else if (evt.keyCode == 9 && !mxEvent.isControlDown(evt) &&
 			!mxEvent.isMetaDown(evt) && !mxEvent.isAltDown(evt)) {
 
-			var buttons = getButtons();
+			const buttons = [];
+			const buttonElements = this.container.getElementsByTagName('button');
+			for (var index = 0; index < buttonElements.length; index++) {
+				if (!buttonElements[index].disabled && buttonElements[index].getClientRects().length > 0 &&
+					mxUtils.getCurrentStyle(buttonElements[index]).visibility != 'hidden') {
+					buttons.push(buttonElements[index]);
+				}
+			}
+
 			if (buttons.length > 0) {
-				var n = buttons.length;
-				var i = mxUtils.indexOf(buttons, active);
-				var back = mxEvent.isShiftDown(evt);
+				const n = buttons.length;
+				const i = mxUtils.indexOf(buttons, active);
+				const back = mxEvent.isShiftDown(evt);
 				buttons[(i < 0) ? ((back) ? n - 1 : 0) :
 					(i + ((back) ? n - 1 : 1)) % n].focus();
 			}
@@ -108,19 +273,6 @@ PathsExplorer.prototype.close = function () {
 		}
 	}
 };
-
-/**
- * Pay or re-play animations, needs binding because use it use `this.playing`
- */
-PathsExplorer.prototype.play = function () {
-	if (!this.playing) {
-		this.playing = true;
-		console.log('playing');
-	} else {
-		console.log('play');
-		this.playing = false;
-	}
-}
 
 /**
  * Creates a round button with the given text or node, title and handler,
@@ -190,137 +342,52 @@ PathsExplorer.prototype.isReducedMotion = function () {
 		'(prefers-reduced-motion: reduce)').matches;
 };
 
-/**
- * Opens a full-screen modal dialog and renders a read-only copy 
- * of the current editor graph inside it. Needs binding because it
- * use `this` mostly. Dependes on external `mxUtils`, `mxResources` and 
- * `mxCodec`
- */
-PathsExplorer.prototype.openDialog = function () {
+/*
+ * Fast strip HTML tags for labels, also non-breaking space entities
+ * and placeholders 
+*/
+PathsExplorer.prototype.fastStripHtml = function (html) {
+	if (html && html.length && html.length > 0) {
+		return html
+			.replace(/<[^>]*>/g, " ")        // strip HTML tags
+			.replace(/&nbsp;|&#160;/gi, " ") // replace non-breaking space entities
+			.replace(/%[^%]*%/g, " ")        // placeholders
+			.replace(/\s+/g, " ")            // collapse repeated whitespace
+			.trim();
+	}
 
-	// FIXME: keep tooltips
-	// if (this.sourceGraph.tooltipHandler != null) {
-	// 	this.sourceGraph.tooltipHandler.hide();
-	// }
+	return null;
+}
 
-	var zIndex = parseInt(mxUtils.getCurrentStyle(this.sourceGraph.container).zIndex);
-
-	this.container = document.createElement('div');
-	// this.container.id = "pathsContainer";
-	this.container.style.position = 'fixed';
-	this.container.style.left = '0px';
-	this.container.style.top = '0px';
-	this.container.style.width = '100%';
-	this.container.style.height = '100%';
-	this.container.style.overflow = 'hidden';
-	this.container.style.touchAction = 'none';
-	this.container.style.zIndex = (isNaN(zIndex)) ? 999 : Math.max(999, zIndex + 2);
-	this.container.style.userSelect = 'none';
-	this.container.style.fontFamily = 'Helvetica, Arial, sans-serif';
-	this.container.style.color = (Editor.isDarkMode()) ? '#e6e6e6' : '#333333';
-	this.container.style.backgroundColor = (Graph.isSafeCssColor(this.sourceGraph.background)) ?
-		this.sourceGraph.background : Editor.getDefaultPageBackgroundColor();
-	this.container.setAttribute('role', 'dialog');
-	this.container.setAttribute('aria-modal', 'true');
-	this.container.setAttribute('aria-label', mxResources.get('paths'));
-	this.container.setAttribute('tabindex', '-1');
-	this.container.style.outline = 'none';
-	this.container.style.outlineOffset = '-2px';
-	this.container.focus({ preventScroll: true });
-	document.body.appendChild(this.container);
-
-	var graphContainer = document.createElement('div');
-	graphContainer.style.position = 'absolute';
-	graphContainer.style.left = '0px';
-	graphContainer.style.top = '0px';
-	graphContainer.style.width = '100%';
-	graphContainer.style.height = '100%';
-	graphContainer.style.overflow = 'hidden';
-	this.container.appendChild(graphContainer);
-
-	this.graph = new Graph(graphContainer, null, null, this.sourceGraph.getStylesheet());
-	this.graph.resetViewOnRootChange = false;
-	this.graph.foldingEnabled = false;
-	this.graph.gridEnabled = false;
-	this.graph.autoScroll = false;
-	this.graph.pageVisible = false;
-	this.graph.setTooltips(false);
-	this.graph.setConnectable(false);
-	this.graph.setPanning(true);
-	this.graph.panningHandler.ignoreCell = true;
-	this.graph.panningHandler.useLeftButtonForPanning = true;
-	this.graph.setEnabled(false);
-	this.graph.getFoldingImage = function () { return null; };
-	this.graph.click = function () { };
-	this.graph.dblClick = function () { };
-	this.graph.getLinkForCell = function () { return null; };
-	this.graph.background = this.sourceGraph.background;
-	this.graph.backgroundImage = this.sourceGraph.backgroundImage;
-	this.graph.shadowVisible = this.sourceGraph.shadowVisible;
-	this.graph.mathEnabled = this.sourceGraph.mathEnabled;
-	this.graph.adaptiveColors = this.sourceGraph.adaptiveColors;
-	this.graph.enableFlowAnimation = this.sourceGraph.enableFlowAnimation;
-	this.graph.shapeBackgroundColor = this.sourceGraph.shapeBackgroundColor;
-	this.graph.shapeForegroundColor = this.sourceGraph.shapeForegroundColor;
-	this.graph.hiddenTags = (this.sourceGraph.hiddenTags != null) ? this.sourceGraph.hiddenTags.slice() : [];
-	this.graph.setMeasureScale(this.sourceGraph.measureScale);
-
-	// FIXME: review copy of source global variable
-	// graph.getGlobalVariable = function () {
-	// 	return this.sourceGraph.getGlobalVariable.apply(this.sourceGraph, arguments);
-	// };
-
-	// TODO: review cell renderer for data-cell-id
-	var cellRenderer = this.graph.cellRenderer;
-	var setCellId = function (state, shape) {
-		if (state != null && state.cell != null && state.cell.id != null &&
-			shape != null && shape.node != null) {
-			shape.node.setAttribute('data-cell-id', state.cell.id);
+/*
+ * Extract labels for values, process placeholders
+ * if possible, and strip HTML  
+*/
+PathsExplorer.prototype.getValue = function (value) {
+	if (!value) {
+		return null;
+	}
+	if (typeof value === "string") {
+		if (value.trim().length > 0) {
+			return this.fastStripHtml(value);
 		}
-	};
-	var initializeShape = cellRenderer.initializeShape;
-	cellRenderer.initializeShape = function (state) {
-		initializeShape.apply(this, arguments);
-		setCellId(state, state.shape);
-	};
-	var initializeLabel = cellRenderer.initializeLabel;
-	cellRenderer.initializeLabel = function (state, shape) {
-		initializeLabel.apply(this, arguments);
-		setCellId(state, shape);
-	};
-
-	var xmlDocument = mxUtils.createXmlDocument();
-	var node = new mxCodec(xmlDocument).encode(this.sourceGraph.getModel());
-	xmlDocument.appendChild(node);
-	new mxCodec(xmlDocument).decode(node, this.graph.getModel());
-	this.graph.view.validate();
-	this.fitAndCenter(this.graph);
-
-	var actions = document.createElement('div');
-	actions.style.position = 'absolute';
-	actions.style.right = '14px';
-	actions.style.top = '12px';
-	actions.style.display = 'flex';
-	actions.style.gap = '6px';
-	actions.style.zIndex = 1;
-	this.container.appendChild(actions);
-
-	var playBtn = this.createButton('\u25b6', mxResources.get('play'), this.play);
-	playBtn.style.fontSize = '14px';
-	actions.appendChild(playBtn);
-
-	var closeBtn = this.createButton('\u2715', mxResources.get('close'), this.close);
-	closeBtn.style.fontSize = '14px';
-	actions.appendChild(closeBtn);
-
-	window.addEventListener('keydown', this.handleKeys, true);
-
-	// TODO: create maps, arrays and insert dots
-	console.log(this.graph.getModel());
-	this.pathMaps = this.createPathMaps(this.graph.getModel()); console.log(this.pathMaps);
-	this.pathArrays = this.createPathArrays(this.pathMaps, 70, 2, 1); console.log(this.pathArrays);
-	this.linearPathArrays = this.createLinearPathArrays(this.pathArrays); console.log(this.linearPathArrays);
-};
+		return null;
+	} else if (typeof value === "object") {
+		if (value.attributes && value.attributes.label && value.attributes.label.textContent &&
+			value.attributes.label.textContent.length > 0) {
+			var label = value.attributes.label.textContent;
+			for (var index = 0; index < value.attributes.length; index++) {
+				const attribute = value.attributes[index];
+				if (attribute.textContent && attribute.textContent.length > 0 && attribute.name
+					&& attribute.name.length > 0) {
+					label = label.replaceAll('%' + attribute.name + '%', attribute.textContent);
+				}
+			}
+			return this.fastStripHtml(label);
+		}
+	}
+	return null;
+}
 
 /**
  * Fit and center the graph 
@@ -355,10 +422,11 @@ PathsExplorer.prototype.createPathMaps = function (mxGraphModel) {
 		mxCellMap.set(mxCell.id, mxCell);
 
 		if (mxCell.isEdge()) {
+			const label = mxCell.getValue() ? this.getValue(mxCell.getValue()) : null;
 			const source = mxCell.source ? mxCell.source.getId() : null;
 			const target = mxCell.target ? mxCell.target.getId() : null;
 
-			const pathEdge = this.createPathEdge(mxCell.getId(), null, mxCell.getStyle(), index, source, target);
+			const pathEdge = this.createPathEdge(mxCell.getId(), label, mxCell.getStyle(), index, source, target);
 			pathEdgeMap.set(pathEdge.id, pathEdge);
 		} else if (mxCell.isVertex()) {
 			mxCellVertexMap.set(mxCell.getId(), mxCell);
@@ -369,7 +437,8 @@ PathsExplorer.prototype.createPathMaps = function (mxGraphModel) {
 		if (mxCell.getParent() && mxCell.getValue()) {
 			const pathEdge = pathEdgeMap.get(mxCell.getParent().getId());
 			if (pathEdge) {
-				pathEdge.label = mxCell.getValue();
+				const label = mxCell.getValue() ? this.getValue(mxCell.getValue()) : null;
+				pathEdge.label = label;
 			}
 		}
 	}
@@ -381,7 +450,8 @@ PathsExplorer.prototype.createPathMaps = function (mxGraphModel) {
 			if (mxCell) {
 				var pathNode = pathNodeMap.get(mxCell.getId());
 				if (!pathNode) {
-					pathNode = this.createPathNode(mxCell.getId(), mxCell.getValue(), mxCell.getStyle(), index++);
+					const label = mxCell.getValue() ? this.getValue(mxCell.getValue()) : null;
+					pathNode = this.createPathNode(mxCell.getId(), label, mxCell.getStyle(), index++);
 					pathNodeMap.set(pathNode.id, pathNode);
 				}
 				pathNode.sources.push(pathEdge);
@@ -395,7 +465,8 @@ PathsExplorer.prototype.createPathMaps = function (mxGraphModel) {
 			if (mxCell) {
 				var pathNode = pathNodeMap.get(mxCell.getId());
 				if (!pathNode) {
-					pathNode = this.createPathNode(mxCell.getId(), mxCell.getValue(), mxCell.getStyle(), index++);
+					const label = mxCell.getValue() ? this.getValue(mxCell.getValue()) : null;
+					pathNode = this.createPathNode(mxCell.getId(), label, mxCell.getStyle(), index++);
 					pathNodeMap.set(pathNode.id, pathNode);
 				}
 				pathNode.targets.push(pathEdge);
@@ -440,42 +511,6 @@ PathsExplorer.prototype.createPathNode = function (id, label, style, order, path
 		'end': true,
 		'sources': [],
 		'targets': []
-	}
-}
-
-/**
- * Link path maps to SVG paths
- */
-PathsExplorer.prototype.linkPathMaps = function linkGraphMaps(svgElement, pathMaps) {
-	for (const [key, pathNode] of pathMaps.pathNodeMap) {
-
-		var nodeElement = svgElement.querySelector('g[data-cell-id="' + pathNode.id + '"]');
-		if (nodeElement) {
-			const path = getNodePath(svgElement, nodeElement);
-			if (path) {
-				pathNode.path = path;
-			}
-		}
-
-		for (const pathEdge of pathNode.sources) {
-			const pathElement = svgElement.querySelector('g[data-cell-id="' + pathEdge.id + '"] path');
-			if (pathElement) {
-				const path = pathElement.getAttribute('d');
-				if (path) {
-					pathEdge.path = path;
-				}
-			}
-		}
-
-		for (const pathEdge of pathNode.targets) {
-			const pathElement = svgElement.querySelector('g[data-cell-id="' + pathEdge.id + '"] path');
-			if (pathElement) {
-				const path = pathElement.getAttribute('d');
-				if (path) {
-					pathEdge.path = path;
-				}
-			}
-		}
 	}
 }
 
@@ -536,7 +571,7 @@ PathsExplorer.prototype.createPathArrays = function (pathMaps, maxDepth = Infini
 	}
 
 	return { 'nodes': nodeArrays, 'durations': durationArrays, 'paths': pathArrays };
-}
+};
 
 /**
  * Create linear path arrays
@@ -577,24 +612,85 @@ PathsExplorer.prototype.createLinearPathArrays = function (pathArrays) {
 		return [...visits.entries()];
 	});
 	return { 'labels': linearLabelArray, 'paths': linearPathArray, 'durations': linearDurationArray, 'visits': linearVisitArray };
-}
+};
 
 /**
- * Insert dots with their animation montion
+ * Link path maps to SVG paths
  */
-PathsExplorer.prototype.insertPathDots = function (mxDiagramId, svgElement, paths, durations, speed = 0.6) {
+PathsExplorer.prototype.linkPathsMaps = function (svgElement, pathMaps) {
+	for (const [key, pathNode] of pathMaps.pathNodeMap) {
+
+		const nodeElement = svgElement.querySelector('g[data-cell-id="' + pathNode.id + '"]');
+		if (nodeElement) {
+			const path = this.getNodePath(svgElement, nodeElement);
+			if (path) {
+				pathNode.path = path;
+			}
+		}
+
+		for (const pathEdge of pathNode.sources) {
+			const pathElements = svgElement.querySelectorAll('g[data-cell-id="' + pathEdge.id + '"]>path');
+			const pathElement = pathElements.length > 2 ? pathElements[1] : pathElements[0];
+			if (pathElement) {
+				const path = pathElement.getAttribute('d');
+				if (path) {
+					pathEdge.path = path;
+				}
+			}
+		}
+		for (const pathEdge of pathNode.targets) {
+			const pathElements = svgElement.querySelectorAll('g[data-cell-id="' + pathEdge.id + '"]>path');
+			const pathElement = pathElements.length > 2 ? pathElements[1] : pathElements[0];
+			if (pathElement) {
+				const path = pathElement.getAttribute('d');
+				if (path) {
+					pathEdge.path = path;
+				}
+			}
+		}
+	}
+};
+
+/*
+ * Get the path for a SVG node elements
+*/
+PathsExplorer.prototype.getNodePath = function (svgElement, nodeElement) {
+	const targetElement = nodeElement;
+	if (nodeElement != null) {
+		const bbox = nodeElement.getBBox();
+		const point = svgElement.createSVGPoint();
+		point.x = bbox.x + bbox.width / 2;
+		point.y = bbox.y + bbox.height / 2;
+
+		const ctm = nodeElement.getCTM();
+		const absolute = point.matrixTransform(ctm);
+		const path = 'M ' + absolute.x + ' ' + (absolute.y);
+
+		return path;
+	}
+	return null;
+};
+
+
+/**
+ * Play linear path arrays by adding circles with animations
+ */
+PathsExplorer.prototype.playLinearPathArrays = function (svgElement, linearPathArrays, speed = 0.6) {
+	const paths = linearPathArrays.paths;
+	const durations = linearPathArrays.durations;
+
 	var groupElement = svgElement.querySelector('svg>g');
 	if (!groupElement) {
 		groupElement = svgElement;
 	}
 	if (groupElement) {
-		var dotsGroupElement = groupElement.querySelector('g[data-cell-id="' + mxDiagramId + '-dots"]'); // TODO: evaluate unique id
-		if (!dotsGroupElement) {
-			dotsGroupElement = document.createElementNS('http://www.w3.org/2000/svg', 'g');
-			dotsGroupElement.setAttribute('data-cell-id', mxDiagramId + '-dots');
-			groupElement.appendChild(dotsGroupElement);
+		var playGroupElement = groupElement.querySelector('g[data-cell-id="path-explorer-play"]');
+		if (!playGroupElement) {
+			playGroupElement = document.createElementNS('http://www.w3.org/2000/svg', 'g');
+			playGroupElement.setAttribute('data-cell-id', 'path-explorer-play');
+			groupElement.appendChild(playGroupElement);
 		} else {
-			dotsGroupElement.replaceChildren();
+			return false;
 		}
 
 		const defsElement = document.createElementNS('http://www.w3.org/2000/svg', 'defs');
@@ -602,20 +698,20 @@ PathsExplorer.prototype.insertPathDots = function (mxDiagramId, svgElement, path
 			const path = paths[index];
 
 			const pathElement = document.createElementNS('http://www.w3.org/2000/svg', 'path');
-			pathElement.setAttribute('id', mxDiagramId + '-dot-' + index + '-path');
+			pathElement.setAttribute('id', 'path-explorer-play-' + index + '-path');
 			pathElement.setAttribute('d', path);
 			defsElement.appendChild(pathElement);
-			// break; // TODO: debugging just the first
 		}
-		dotsGroupElement.appendChild(defsElement);
+		playGroupElement.appendChild(defsElement);
 
+		const playElements = [];
 		for (var index = 0; index < paths.length; index++) {
 			const duration = index < durations.length ? durations[index] : durations[durations.length];
 
-			const dotElement = document.createElementNS('http://www.w3.org/2000/svg', 'circle');
-			dotElement.setAttribute('data-cell-id', mxDiagramId + '-dot-' + index);
-			dotElement.setAttribute('r', '5');
-			dotElement.setAttribute('fill', '#ef4444');
+			const playElement = document.createElementNS('http://www.w3.org/2000/svg', 'circle');
+			playElement.setAttribute('data-cell-id', 'path-explorer-play-' + index);
+			playElement.setAttribute('r', '5');
+			playElement.setAttribute('fill', '#ef4444');
 
 			const animateMotionElement = document.createElementNS('http://www.w3.org/2000/svg', 'animateMotion');
 			animateMotionElement.setAttribute('dur', duration + 's');
@@ -624,15 +720,21 @@ PathsExplorer.prototype.insertPathDots = function (mxDiagramId, svgElement, path
 			animateMotionElement.setAttribute('rotate', 'auto');
 
 			const mpathElement = document.createElementNS('http://www.w3.org/2000/svg', 'mpath');
-			mpathElement.setAttribute('href', '#' + mxDiagramId + '-dot-' + index + '-path');
+			mpathElement.setAttribute('href', '#path-explorer-play-' + index + '-path');
 
 			animateMotionElement.appendChild(mpathElement);
-			dotElement.appendChild(animateMotionElement);
-			dotsGroupElement.appendChild(dotElement);
-			// break; // TODO: debugging just the first
+			playElement.appendChild(animateMotionElement);
+			playElements.push(playElement);
 		}
+
+		svgElement.setCurrentTime(0);
+		for (var index = 0; index < playElements.length; index++) {
+			playGroupElement.appendChild(playElements[index]);
+		}
+		return true;
 	}
-}
+	return false;
+};
 
 
 
