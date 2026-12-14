@@ -6,10 +6,11 @@ function PathsExplorer(srouceGraph, onClose) {
 	this.graph = null;
 
 	this.container = null;
+	this.graphContainer = null;
 
-	this.pathMaps = new Map();
-	this.pathArrays = [];
-	this.linearPathArrays = [];
+	this.pathMaps = null;
+	this.pathArrays = null;
+	this.linearPathArrays = null;
 
 	this.onClose = onClose;
 	this.closed = false;
@@ -19,6 +20,143 @@ function PathsExplorer(srouceGraph, onClose) {
 	this.handleKeys = this.handleKeys.bind(this);
 	this.close = this.close.bind(this);
 	this.play = this.play.bind(this);
+};
+
+/**
+ * Pay animations, needs binding because use it use `this.playing`
+ */
+PathsExplorer.prototype.play = function () {
+
+	// TODO: play
+	if (!this.pathMaps) {
+		console.log(this.graph.getModel());
+		this.pathMaps = this.createPathMaps(this.graph.getModel());
+		console.log(this.pathMaps);
+	}
+	if (!this.pathArrays) {
+		this.pathArrays = this.createPathArrays(this.pathMaps, 70, 2, 1);
+		console.log(this.pathArrays);
+	}
+	if (!this.linearPathArrays) {
+		this.linearPathArrays = this.createLinearPathArrays(this.pathArrays);
+		console.log(this.linearPathArrays);
+	}
+
+	if (!this.playing) {
+		this.playing = true;
+		console.log('playing');
+	} else {
+		console.log('play');
+		this.playing = false;
+	}
+}
+
+/**
+ * Opens a full-screen modal dialog and renders a read-only copy 
+ * of the current editor graph inside it. Needs binding because it
+ * use `this` mostly. Dependes on external `mxUtils`, `mxResources` and 
+ * `mxCodec`
+ */
+PathsExplorer.prototype.openDialog = function () {
+
+	// FIXME: keep tooltips
+	// if (this.sourceGraph.tooltipHandler != null) {
+	// 	this.sourceGraph.tooltipHandler.hide();
+	// }
+
+	if (!this.container) {
+		var zIndex = parseInt(mxUtils.getCurrentStyle(this.sourceGraph.container).zIndex);
+
+		this.container = document.createElement('div');
+		// this.container.id = "pathsContainer";
+		this.container.style.position = 'fixed';
+		this.container.style.left = '0px';
+		this.container.style.top = '0px';
+		this.container.style.width = '100%';
+		this.container.style.height = '100%';
+		this.container.style.overflow = 'hidden';
+		this.container.style.touchAction = 'none';
+		this.container.style.zIndex = (isNaN(zIndex)) ? 999 : Math.max(999, zIndex + 2);
+		this.container.style.userSelect = 'none';
+		this.container.style.fontFamily = 'Helvetica, Arial, sans-serif';
+		this.container.style.color = (Editor.isDarkMode()) ? '#e6e6e6' : '#333333';
+		this.container.style.backgroundColor = (Graph.isSafeCssColor(this.sourceGraph.background)) ?
+			this.sourceGraph.background : Editor.getDefaultPageBackgroundColor();
+		this.container.setAttribute('role', 'dialog');
+		this.container.setAttribute('aria-modal', 'true');
+		this.container.setAttribute('aria-label', mxResources.get('paths'));
+		this.container.setAttribute('tabindex', '-1');
+		this.container.style.outline = 'none';
+		this.container.style.outlineOffset = '-2px';
+		this.container.focus({ preventScroll: true });
+		document.body.appendChild(this.container);
+	}
+
+	if (!this.graphContainer) {
+		this.graphContainer = document.createElement('div');
+		this.graphContainer.style.position = 'absolute';
+		this.graphContainer.style.left = '0px';
+		this.graphContainer.style.top = '0px';
+		this.graphContainer.style.width = '100%';
+		this.graphContainer.style.height = '100%';
+		this.graphContainer.style.overflow = 'hidden';
+		this.container.appendChild(this.graphContainer);
+
+		var actions = document.createElement('div');
+		actions.style.position = 'absolute';
+		actions.style.right = '14px';
+		actions.style.top = '12px';
+		actions.style.display = 'flex';
+		actions.style.gap = '6px';
+		actions.style.zIndex = 1;
+		this.container.appendChild(actions);
+
+		var playBtn = this.createButton('\u25b6', mxResources.get('play'), this.play);
+		playBtn.style.fontSize = '14px';
+		actions.appendChild(playBtn);
+
+		var closeBtn = this.createButton('\u2715', mxResources.get('close'), this.close);
+		closeBtn.style.fontSize = '14px';
+		actions.appendChild(closeBtn);
+
+		window.addEventListener('keydown', this.handleKeys, true);
+	}
+
+	if (!this.graph) {
+		this.graph = new Graph(this.graphContainer, null, null, this.sourceGraph.getStylesheet());
+		this.graph.resetViewOnRootChange = false;
+		this.graph.foldingEnabled = false;
+		this.graph.gridEnabled = false;
+		this.graph.autoScroll = false;
+		this.graph.pageVisible = false;
+		this.graph.setTooltips(false);
+		this.graph.setConnectable(false);
+		this.graph.setPanning(true);
+		this.graph.panningHandler.ignoreCell = true;
+		this.graph.panningHandler.useLeftButtonForPanning = true;
+		this.graph.setEnabled(false);
+		this.graph.getFoldingImage = function () { return null; };
+		this.graph.click = function () { };
+		this.graph.dblClick = function () { };
+		this.graph.getLinkForCell = function () { return null; };
+		this.graph.background = this.sourceGraph.background;
+		this.graph.backgroundImage = this.sourceGraph.backgroundImage;
+		this.graph.shadowVisible = this.sourceGraph.shadowVisible;
+		this.graph.mathEnabled = this.sourceGraph.mathEnabled;
+		this.graph.adaptiveColors = this.sourceGraph.adaptiveColors;
+		this.graph.enableFlowAnimation = this.sourceGraph.enableFlowAnimation;
+		this.graph.shapeBackgroundColor = this.sourceGraph.shapeBackgroundColor;
+		this.graph.shapeForegroundColor = this.sourceGraph.shapeForegroundColor;
+		this.graph.hiddenTags = (this.sourceGraph.hiddenTags != null) ? this.sourceGraph.hiddenTags.slice() : [];
+		this.graph.setMeasureScale(this.sourceGraph.measureScale);
+
+		var xmlDocument = mxUtils.createXmlDocument();
+		var node = new mxCodec(xmlDocument).encode(this.sourceGraph.getModel());
+		xmlDocument.appendChild(node);
+		new mxCodec(xmlDocument).decode(node, this.graph.getModel());
+		this.graph.view.validate();
+		this.fitAndCenter(this.graph);
+	}
 };
 
 /**
@@ -110,19 +248,6 @@ PathsExplorer.prototype.close = function () {
 };
 
 /**
- * Pay or re-play animations, needs binding because use it use `this.playing`
- */
-PathsExplorer.prototype.play = function () {
-	if (!this.playing) {
-		this.playing = true;
-		console.log('playing');
-	} else {
-		console.log('play');
-		this.playing = false;
-	}
-}
-
-/**
  * Creates a round button with the given text or node, title and handler,
  * also used for the controls of presentation mode. The title is the name of
  * the button for assistive technologies. Depends on `mxUtils` and `mxEvent`
@@ -191,14 +316,15 @@ PathsExplorer.prototype.isReducedMotion = function () {
 };
 
 /*
- * Fast strip HTML tags for labels, also non-breaking space entities 
+ * Fast strip HTML tags for labels, also non-breaking space entities
+ * and placeholders 
 */
 PathsExplorer.prototype.fastStripHtml = function (html) {
 	if (html && html.length && html.length > 0) {
 		return html
 			.replace(/<[^>]*>/g, " ")        // strip HTML tags
-			.replace(/%[^%]*%/g, " ")        // placeholders
 			.replace(/&nbsp;|&#160;/gi, " ") // replace non-breaking space entities
+			.replace(/%[^%]*%/g, " ")        // placeholders
 			.replace(/\s+/g, " ")            // collapse repeated whitespace
 			.trim();
 	}
@@ -206,6 +332,10 @@ PathsExplorer.prototype.fastStripHtml = function (html) {
 	return null;
 }
 
+/*
+ * Extract labels for values, process placeholders
+ * if possible, and strip HTML  
+*/
 PathsExplorer.prototype.getValue = function (value) {
 	if (!value) {
 		return null;
@@ -216,12 +346,12 @@ PathsExplorer.prototype.getValue = function (value) {
 		}
 		return null;
 	} else if (typeof value === "object") {
-		if (value.attributes && value.attributes.label && value.attributes.label.textContent && 
+		if (value.attributes && value.attributes.label && value.attributes.label.textContent &&
 			value.attributes.label.textContent.length > 0) {
 			var label = value.attributes.label.textContent;
 			for (var index = 0; index < value.attributes.length; index++) {
 				const attribute = value.attributes[index];
-				if (attribute.textContent && attribute.textContent.length > 0 && attribute.name 
+				if (attribute.textContent && attribute.textContent.length > 0 && attribute.name
 					&& attribute.name.length > 0) {
 					label = label.replaceAll('%' + attribute.name + '%', attribute.textContent);
 				}
@@ -231,138 +361,6 @@ PathsExplorer.prototype.getValue = function (value) {
 	}
 	return null;
 }
-
-/**
- * Opens a full-screen modal dialog and renders a read-only copy 
- * of the current editor graph inside it. Needs binding because it
- * use `this` mostly. Dependes on external `mxUtils`, `mxResources` and 
- * `mxCodec`
- */
-PathsExplorer.prototype.openDialog = function () {
-
-	// FIXME: keep tooltips
-	// if (this.sourceGraph.tooltipHandler != null) {
-	// 	this.sourceGraph.tooltipHandler.hide();
-	// }
-
-	var zIndex = parseInt(mxUtils.getCurrentStyle(this.sourceGraph.container).zIndex);
-
-	this.container = document.createElement('div');
-	// this.container.id = "pathsContainer";
-	this.container.style.position = 'fixed';
-	this.container.style.left = '0px';
-	this.container.style.top = '0px';
-	this.container.style.width = '100%';
-	this.container.style.height = '100%';
-	this.container.style.overflow = 'hidden';
-	this.container.style.touchAction = 'none';
-	this.container.style.zIndex = (isNaN(zIndex)) ? 999 : Math.max(999, zIndex + 2);
-	this.container.style.userSelect = 'none';
-	this.container.style.fontFamily = 'Helvetica, Arial, sans-serif';
-	this.container.style.color = (Editor.isDarkMode()) ? '#e6e6e6' : '#333333';
-	this.container.style.backgroundColor = (Graph.isSafeCssColor(this.sourceGraph.background)) ?
-		this.sourceGraph.background : Editor.getDefaultPageBackgroundColor();
-	this.container.setAttribute('role', 'dialog');
-	this.container.setAttribute('aria-modal', 'true');
-	this.container.setAttribute('aria-label', mxResources.get('paths'));
-	this.container.setAttribute('tabindex', '-1');
-	this.container.style.outline = 'none';
-	this.container.style.outlineOffset = '-2px';
-	this.container.focus({ preventScroll: true });
-	document.body.appendChild(this.container);
-
-	var graphContainer = document.createElement('div');
-	graphContainer.style.position = 'absolute';
-	graphContainer.style.left = '0px';
-	graphContainer.style.top = '0px';
-	graphContainer.style.width = '100%';
-	graphContainer.style.height = '100%';
-	graphContainer.style.overflow = 'hidden';
-	this.container.appendChild(graphContainer);
-
-	this.graph = new Graph(graphContainer, null, null, this.sourceGraph.getStylesheet());
-	this.graph.resetViewOnRootChange = false;
-	this.graph.foldingEnabled = false;
-	this.graph.gridEnabled = false;
-	this.graph.autoScroll = false;
-	this.graph.pageVisible = false;
-	this.graph.setTooltips(false);
-	this.graph.setConnectable(false);
-	this.graph.setPanning(true);
-	this.graph.panningHandler.ignoreCell = true;
-	this.graph.panningHandler.useLeftButtonForPanning = true;
-	this.graph.setEnabled(false);
-	this.graph.getFoldingImage = function () { return null; };
-	this.graph.click = function () { };
-	this.graph.dblClick = function () { };
-	this.graph.getLinkForCell = function () { return null; };
-	this.graph.background = this.sourceGraph.background;
-	this.graph.backgroundImage = this.sourceGraph.backgroundImage;
-	this.graph.shadowVisible = this.sourceGraph.shadowVisible;
-	this.graph.mathEnabled = this.sourceGraph.mathEnabled;
-	this.graph.adaptiveColors = this.sourceGraph.adaptiveColors;
-	this.graph.enableFlowAnimation = this.sourceGraph.enableFlowAnimation;
-	this.graph.shapeBackgroundColor = this.sourceGraph.shapeBackgroundColor;
-	this.graph.shapeForegroundColor = this.sourceGraph.shapeForegroundColor;
-	this.graph.hiddenTags = (this.sourceGraph.hiddenTags != null) ? this.sourceGraph.hiddenTags.slice() : [];
-	this.graph.setMeasureScale(this.sourceGraph.measureScale);
-
-	// FIXME: review copy of source global variable
-	// graph.getGlobalVariable = function () {
-	// 	return this.sourceGraph.getGlobalVariable.apply(this.sourceGraph, arguments);
-	// };
-
-	// TODO: review cell renderer for data-cell-id
-	var cellRenderer = this.graph.cellRenderer;
-	var setCellId = function (state, shape) {
-		if (state != null && state.cell != null && state.cell.id != null &&
-			shape != null && shape.node != null) {
-			shape.node.setAttribute('data-cell-id', state.cell.id);
-		}
-	};
-	var initializeShape = cellRenderer.initializeShape;
-	cellRenderer.initializeShape = function (state) {
-		initializeShape.apply(this, arguments);
-		setCellId(state, state.shape);
-	};
-	var initializeLabel = cellRenderer.initializeLabel;
-	cellRenderer.initializeLabel = function (state, shape) {
-		initializeLabel.apply(this, arguments);
-		setCellId(state, shape);
-	};
-
-	var xmlDocument = mxUtils.createXmlDocument();
-	var node = new mxCodec(xmlDocument).encode(this.sourceGraph.getModel());
-	xmlDocument.appendChild(node);
-	new mxCodec(xmlDocument).decode(node, this.graph.getModel());
-	this.graph.view.validate();
-	this.fitAndCenter(this.graph);
-
-	var actions = document.createElement('div');
-	actions.style.position = 'absolute';
-	actions.style.right = '14px';
-	actions.style.top = '12px';
-	actions.style.display = 'flex';
-	actions.style.gap = '6px';
-	actions.style.zIndex = 1;
-	this.container.appendChild(actions);
-
-	var playBtn = this.createButton('\u25b6', mxResources.get('play'), this.play);
-	playBtn.style.fontSize = '14px';
-	actions.appendChild(playBtn);
-
-	var closeBtn = this.createButton('\u2715', mxResources.get('close'), this.close);
-	closeBtn.style.fontSize = '14px';
-	actions.appendChild(closeBtn);
-
-	window.addEventListener('keydown', this.handleKeys, true);
-
-	// TODO: create maps, arrays and insert dots
-	console.log(this.graph.getModel());
-	this.pathMaps = this.createPathMaps(this.graph.getModel()); console.log(this.pathMaps);
-	this.pathArrays = this.createPathArrays(this.pathMaps, 70, 2, 1); console.log(this.pathArrays);
-	this.linearPathArrays = this.createLinearPathArrays(this.pathArrays); console.log(this.linearPathArrays);
-};
 
 /**
  * Fit and center the graph 
