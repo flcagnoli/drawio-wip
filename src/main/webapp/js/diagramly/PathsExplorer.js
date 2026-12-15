@@ -66,10 +66,14 @@ PathsExplorer.prototype.play = function () {
 	}
 
 	if (this.playPathArrays) {
-		this.playing = this.animatePlayPathArrays(svgElement, this.playPathArrays, this.speed);
+		this.playing = this.animatePlayPathArrays(svgElement, this.playPathArrays);
 		if (this.playing) {
+			this.clearStatusMessage();
+			this.setStatusMessage('Playing (' + this.playPathArrays.maxDuration + 's)', this.playPathArrays.maxDuration, 'Play ended (' + this.playPathArrays.maxDuration + 's)');
 			console.log('playing');
 		} else {
+			this.clearStatusMessage();
+			this.setStatusMessage('Re-playing (' + this.playPathArrays.maxDuration + 's)', this.playPathArrays.maxDuration, 'Re-play ended (' + this.playPathArrays.maxDuration + 's)');
 			console.log('re-playing');
 		}
 	}
@@ -196,6 +200,8 @@ PathsExplorer.prototype.openDialog = function () {
 	if (!this.graph) {
 		this.graph = this.createGraph(this.graphContainer, this.sourceGraph);
 		this.fitAndCenter(this.graph);
+
+		this.setStatusMessage('Ready to play'); // for 3 seconds 
 	}
 };
 
@@ -258,20 +264,19 @@ PathsExplorer.prototype.createActions = function (play, route, stat, close) {
 	actions.style.gap = '6px';
 	actions.style.zIndex = 1;
 
+	const status = this.createStatusContainer(mxResources.get('paths-explorer-status'));
+	actions.appendChild(status);
+
 	const playButton = this.createButton('\u25b6', mxResources.get('play'), play);
-	playButton.style.fontSize = '14px';
 	actions.appendChild(playButton);
 
 	const routeButton = this.createButton('\u21D2', mxResources.get('routes'), route);
-	routeButton.style.fontSize = '14px';
 	actions.appendChild(routeButton);
 
 	const statButton = this.createButton('#', mxResources.get('stats'), stat);
-	statButton.style.fontSize = '14px';
 	actions.appendChild(statButton);
 
 	const closeButton = this.createButton('\u2715', mxResources.get('close'), close);
-	closeButton.style.fontSize = '14px';
 	actions.appendChild(closeButton);
 
 	return actions;
@@ -415,48 +420,126 @@ PathsExplorer.prototype.close = function () {
 };
 
 /**
+ * Clear the status message, needs binding because of `this.statusTiemoutId`
+ */
+PathsExplorer.prototype.clearStatusMessage = function () {
+	const statusMessage = document.getElementById('#paths-explorer-status-message');
+	if (!statusMessage) {
+		return null;
+	}
+
+	if (this.statusTimeoutId !== null) {
+		clearTimeout(this.statusTimeoutId);
+		statusTimeoutId = null;
+	}
+
+	statusMessage.textContent = '';
+	return null;
+};
+
+/**
+ * Set the status message, return null no status message, needs binding because of 
+ * `this.statusTiemoutId`
+ */
+PathsExplorer.prototype.setStatusMessage = function (message, timeout, timeoutMessage = '') {
+	const statusMessage = document.getElementById('paths-explorer-status-message');
+	if (!statusMessage) {
+		return null;
+	}
+
+	if (this.statusTimeoutId !== null) {
+		clearTimeout(this.statusTimeoutId);
+		statusTimeoutId = null;
+	}
+
+	statusMessage.textContent = message ? message : '';
+
+	if (typeof timeout === 'number' && Number.isFinite(timeout) && timeout > 0) {
+		statusTimeoutId = setTimeout(() => {
+			statusMessage.textContent = timeoutMessage ? timeoutMessage : '';
+			statusTimeoutId = null;
+		}, Math.round(timeout * 1000));
+	}
+
+	return message;
+};
+
+
+/**
+ * Creates status container similar to button.
+ */
+PathsExplorer.prototype.createStatusContainer = function (title) {
+	const statusContainer = document.createElement('a');
+	statusContainer.classList.add('geStatus');
+	// statusContainer.style.width = '36px';
+	statusContainer.style.height = '36px';
+	statusContainer.style.margin = '0';
+	statusContainer.style.padding = '0';
+	statusContainer.style.display = 'flex';
+	statusContainer.style.alignItems = 'left';
+	statusContainer.style.justifyContent = 'left';
+	statusContainer.style.borderRadius = '10px';
+	statusContainer.style.fontFamily = 'inherit';
+	statusContainer.style.fontSize = '12px';
+	// status.style.color = 'inherit';
+	// status.style.cursor = 'pointer';
+	// status.style.backgroundColor = 'rgba(127, 127, 127, 0.12)';
+	// status.style.border = '1px solid rgba(127, 127, 127, 0.3)';
+	// status.style.backdropFilter = 'blur(6px)';
+	// status.style.outlineOffset = '2px';
+	statusContainer.setAttribute('title', title);
+	statusContainer.setAttribute('aria-label', title);
+
+	const statusMessage = document.createElement('div');
+	statusMessage.id = 'paths-explorer-status-message';
+	statusContainer.appendChild(statusMessage);
+
+	return statusContainer;
+};
+
+/**
  * Creates a round button with the given text or node, title and handler,
  * also used for the controls of presentation mode. The title is the name of
  * the button for assistive technologies. Depends on `mxUtils` and `mxEvent`
  */
 PathsExplorer.prototype.createButton = function (text, title, funct) {
-	const btn = document.createElement('button');
-	btn.setAttribute('type', 'button');
-	btn.style.width = '36px';
-	btn.style.height = '36px';
-	btn.style.margin = '0';
-	btn.style.padding = '0';
-	btn.style.display = 'flex';
-	btn.style.alignItems = 'center';
-	btn.style.justifyContent = 'center';
-	btn.style.borderRadius = '10px';
-	btn.style.fontFamily = 'inherit';
-	btn.style.fontSize = '18px';
-	btn.style.color = 'inherit';
-	btn.style.cursor = 'pointer';
-	btn.style.backgroundColor = 'rgba(127, 127, 127, 0.12)';
-	btn.style.border = '1px solid rgba(127, 127, 127, 0.3)';
-	btn.style.backdropFilter = 'blur(6px)';
-	btn.style.outlineOffset = '2px';
-	btn.setAttribute('title', title);
-	btn.setAttribute('aria-label', title);
+	const button = document.createElement('button');
+	button.setAttribute('type', 'button');
+	button.style.width = '36px';
+	button.style.height = '36px';
+	button.style.margin = '0';
+	button.style.padding = '0';
+	button.style.display = 'flex';
+	button.style.alignItems = 'center';
+	button.style.justifyContent = 'center';
+	button.style.borderRadius = '10px';
+	button.style.fontFamily = 'inherit';
+	button.style.fontSize = '14px';
+	button.style.color = 'inherit';
+	button.style.cursor = 'pointer';
+	button.style.backgroundColor = 'rgba(127, 127, 127, 0.12)';
+	button.style.border = '1px solid rgba(127, 127, 127, 0.3)';
+	button.style.backdropFilter = 'blur(6px)';
+	button.style.outlineOffset = '2px';
+	button.setAttribute('title', title);
+	button.setAttribute('aria-label', title);
 
 	const label = document.createElement('span');
 	label.setAttribute('aria-hidden', 'true');
 	mxUtils.write(label, text);
-	btn.appendChild(label);
+	button.appendChild(label);
 
 	// Outline for keyboard focus only
-	mxEvent.addListener(btn, 'focus', function () {
-		btn.style.outline = (btn.matches == null || btn.matches(':focus-visible')) ?
+	mxEvent.addListener(button, 'focus', function () {
+		button.style.outline = (button.matches == null || button.matches(':focus-visible')) ?
 			'2px solid #1a73e8' : 'none';
 	});
 
-	mxEvent.addListener(btn, 'blur', function () {
-		btn.style.outline = '';
+	mxEvent.addListener(button, 'blur', function () {
+		button.style.outline = '';
 	});
 
-	mxEvent.addListener(btn, 'click', function (evt) {
+	mxEvent.addListener(button, 'click', function (evt) {
 		funct(evt);
 		mxEvent.consume(evt);
 	});
@@ -464,14 +547,14 @@ PathsExplorer.prototype.createButton = function (text, title, funct) {
 	// Keeps the gestures of the diagram behind the button from starting. The
 	// default action is kept: a consumed touchstart suppresses the click in
 	// iOS, where mxClient.IS_POINTER is false and touch events are used.
-	mxEvent.addGestureListeners(btn, function (evt) {
+	mxEvent.addGestureListeners(button, function (evt) {
 		evt.stopPropagation();
 	});
 
 	// No double tap zoom for quick taps
-	btn.style.touchAction = 'manipulation';
+	button.style.touchAction = 'manipulation';
 
-	return btn;
+	return button;
 };
 
 /**
@@ -586,7 +669,7 @@ PathsExplorer.prototype.createPathMaps = function (mxGraphModel) {
 
 	var nodeIndex = 0;
 	for (const [id, edge] of edgeMap) {
-		var namedLabel = null;
+		var namedEdgeLabel = null;
 		if (edge.source) {
 			const mxCell = mxCellMap.get(edge.source);
 			if (mxCell) {
@@ -597,7 +680,7 @@ PathsExplorer.prototype.createPathMaps = function (mxGraphModel) {
 					node = this.createNode(mxCell.getId(), label, mxCell.getStyle(), nodeIndex);
 					nodeMap.set(node.id, node);
 					nodeIndex++;
-					namedLabel = '(' + label + ')>';
+					namedEdgeLabel = label + ' > ';
 				}
 				node.sources.push(edge);
 				if (node.end) {
@@ -615,7 +698,7 @@ PathsExplorer.prototype.createPathMaps = function (mxGraphModel) {
 					node = this.createNode(mxCell.getId(), label, mxCell.getStyle(), nodeIndex);
 					nodeMap.set(node.id, node);
 					nodeIndex++;
-					namedLabel = namedLabel ? namedLabel + '(' + label + ')' : '(?)>(' + label + ')';
+					namedEdgeLabel = namedEdgeLabel ? (namedEdgeLabel + (label ? label : '?')) : '? > ' + (label ? label : '?');
 				}
 				node.targets.push(edge);
 				if (node.start) {
@@ -624,10 +707,10 @@ PathsExplorer.prototype.createPathMaps = function (mxGraphModel) {
 			}
 		}
 		if (!edge.label) {
-			if (namedLabel) {
-				edge.label = namedLabel;
+			if (namedEdgeLabel) {
+				edge.label = namedEdgeLabel;
 			} else {
-				edge.label = '#' + edge.order + '(?)>(?)';
+				edge.label = '? > ?'
 			}
 		}
 	}
@@ -744,6 +827,7 @@ PathsExplorer.prototype.createPlayPathArrays = function (pathArrays) {
 	const labelArray = pathArrays.nodes.map(nodeArray =>
 		nodeArray.map((node, index) => (index === 0 ? node.label : node.label)).join(" > ")
 	);
+
 	const pathArray = pathArrays.paths.map(pathArray => {
 		var first = true;
 		const paths = [];
@@ -761,9 +845,18 @@ PathsExplorer.prototype.createPlayPathArrays = function (pathArrays) {
 		}
 		return paths.join(" ");
 	});
+
 	const durationArray = pathArrays.durations.map(durationArray =>
-		durationArray.reduce((a, b) => a + b, 0)
+		durationArray.reduce((a, b) => a + b, 0) // TODO: use speed
 	);
+	var maxDuration = 0;
+	for (var index = 0; index < durationArray.length; index++) {
+		if (durationArray[index] > maxDuration) {
+			maxDuration = durationArray[index];
+		}
+	}
+
+	// Just a helper
 	const visitArray = pathArrays.nodes.map((nodeArray) => {
 		const visitMap = new Map();
 		for (var index = 0; index < nodeArray.length; index++) {
@@ -778,7 +871,7 @@ PathsExplorer.prototype.createPlayPathArrays = function (pathArrays) {
 		return [...visitMap.entries()];
 	});
 
-	return { 'labels': labelArray, 'paths': pathArray, 'durations': durationArray, 'visits': visitArray };
+	return { 'labels': labelArray, 'paths': pathArray, 'durations': durationArray, 'maxDuration': maxDuration, 'visits': visitArray };
 };
 
 /**
@@ -842,7 +935,7 @@ PathsExplorer.prototype.getNodePath = function (svgElement, nodeElement) {
 /**
  * Toggle play path arrays by adding circles with animations
  */
-PathsExplorer.prototype.animatePlayPathArrays = function (svgElement, playPathArrays, speed = 0.6) {
+PathsExplorer.prototype.animatePlayPathArrays = function (svgElement, playPathArrays) {
 	const paths = playPathArrays.paths;
 	const durations = playPathArrays.durations;
 
@@ -851,10 +944,10 @@ PathsExplorer.prototype.animatePlayPathArrays = function (svgElement, playPathAr
 		groupElement = svgElement;
 	}
 	if (groupElement) {
-		var playGroupElement = groupElement.querySelector('g[data-cell-id="path-explorer-play"]');
+		var playGroupElement = groupElement.querySelector('g[data-cell-id="paths-explorer-play"]');
 		if (!playGroupElement) {
 			playGroupElement = document.createElementNS('http://www.w3.org/2000/svg', 'g');
-			playGroupElement.setAttribute('data-cell-id', 'path-explorer-play');
+			playGroupElement.setAttribute('data-cell-id', 'paths-explorer-play');
 			groupElement.appendChild(playGroupElement);
 		} else {
 			svgElement.setCurrentTime(0);
@@ -866,7 +959,7 @@ PathsExplorer.prototype.animatePlayPathArrays = function (svgElement, playPathAr
 			const path = paths[index];
 
 			const pathElement = document.createElementNS('http://www.w3.org/2000/svg', 'path');
-			pathElement.setAttribute('id', 'path-explorer-play-' + index + '-path');
+			pathElement.setAttribute('id', 'paths-explorer-play-' + index + '-path');
 			pathElement.setAttribute('d', path);
 			defsElement.appendChild(pathElement);
 		}
@@ -877,7 +970,7 @@ PathsExplorer.prototype.animatePlayPathArrays = function (svgElement, playPathAr
 			const duration = index < durations.length ? durations[index] : durations[durations.length];
 
 			const playElement = document.createElementNS('http://www.w3.org/2000/svg', 'circle');
-			playElement.setAttribute('data-cell-id', 'path-explorer-play-' + index);
+			playElement.setAttribute('data-cell-id', 'paths-explorer-play-' + index);
 			playElement.setAttribute('r', '5');
 			playElement.setAttribute('fill', '#ef4444');
 
@@ -888,7 +981,7 @@ PathsExplorer.prototype.animatePlayPathArrays = function (svgElement, playPathAr
 			animateMotionElement.setAttribute('rotate', 'auto');
 
 			const mpathElement = document.createElementNS('http://www.w3.org/2000/svg', 'mpath');
-			mpathElement.setAttribute('href', '#path-explorer-play-' + index + '-path');
+			mpathElement.setAttribute('href', '#paths-explorer-play-' + index + '-path');
 
 			animateMotionElement.appendChild(mpathElement);
 			playElement.appendChild(animateMotionElement);
@@ -914,10 +1007,10 @@ PathsExplorer.prototype.annimateRoutePathArrays = function (svgElement, routePat
 		groupElement = svgElement;
 	}
 	if (groupElement) {
-		var routeGroupElement = groupElement.querySelector('g[data-cell-id="path-explorer-routes"]');
+		var routeGroupElement = groupElement.querySelector('g[data-cell-id="paths-explorer-routes"]');
 		if (!routeGroupElement) {
 			routeGroupElement = document.createElementNS('http://www.w3.org/2000/svg', 'g');
-			routeGroupElement.setAttribute('data-cell-id', 'path-explorer-routes');
+			routeGroupElement.setAttribute('data-cell-id', 'paths-explorer-routes');
 			groupElement.prepend(routeGroupElement);
 		} else {
 			if (routeGroupElement.hasAttribute('display')) {
@@ -932,7 +1025,7 @@ PathsExplorer.prototype.annimateRoutePathArrays = function (svgElement, routePat
 		const longestPath = routePathArrays.longest;
 
 		const longestElement = document.createElementNS('http://www.w3.org/2000/svg', 'path');
-		longestElement.setAttribute('id', 'path-explorer-route-longest');
+		longestElement.setAttribute('id', 'paths-explorer-route-longest');
 		longestElement.setAttribute('d', longestPath);
 		longestElement.setAttribute('fill', 'none');
 		longestElement.setAttribute('stroke-width', '6');
@@ -940,7 +1033,7 @@ PathsExplorer.prototype.annimateRoutePathArrays = function (svgElement, routePat
 		routeGroupElement.appendChild(longestElement);
 
 		const shortestElement = document.createElementNS('http://www.w3.org/2000/svg', 'path');
-		shortestElement.setAttribute('id', 'path-explorer-route-shortest');
+		shortestElement.setAttribute('id', 'paths-explorer-route-shortest');
 		shortestElement.setAttribute('d', shortestPath);
 		shortestElement.setAttribute('fill', 'none');
 		shortestElement.setAttribute('stroke-width', '3');
