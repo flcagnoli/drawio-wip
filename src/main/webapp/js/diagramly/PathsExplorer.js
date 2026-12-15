@@ -15,8 +15,8 @@ function PathsExplorer(srouceGraph, onClose) {
 	this.statPathMaps = null;
 	this.statLabelMaps = null;
 
-	this.maxDepth = 50;
-	this.maxVisited = 2;
+	this.maxDepth = 30;
+	this.maxVisited = 3;
 	this.duration = 1;
 	this.speed = 0.6;
 
@@ -142,6 +142,24 @@ PathsExplorer.prototype.stat = function () {
 	}
 
 	if (this.statLabelMaps) {
+
+		console.log('visits');
+		for (const [id, node] of this.pathMaps.nodeMap) {
+			const label = this.statLabelMaps.visits.get(id);
+			if (label) {
+				console.log('  ' + node.label.padEnd(50) + ': ' + label );
+			}
+		}
+
+		console.log('cycles');
+		for (const [id, node] of this.pathMaps.nodeMap) {
+			const label = this.statLabelMaps.cycles.get(id);
+			if (label) {
+				console.log('  ' + node.label.padEnd(50) + ': ' + label );
+			}
+		}
+
+
 		// TODO: animate stat label maps
 		// this.stating = this.annimateStatLabelMaps(svgElement, this.statLabelMaps);
 		// if (this.stating) {
@@ -533,8 +551,8 @@ PathsExplorer.prototype.fitAndCenter = function (graph) {
 PathsExplorer.prototype.createPathMaps = function (mxGraphModel) {
 	const mxCellMap = new Map();
 	const mxCellVertexMap = new Map();
-	const pathEdgeMap = new Map();
-	const pathNodeMap = new Map();
+	const edgeMap = new Map();
+	const nodeMap = new Map();
 
 	const mxCells = mxGraphModel.getCells();
 	for (var index = 0; index < mxCells.length; index++) {
@@ -547,7 +565,7 @@ PathsExplorer.prototype.createPathMaps = function (mxGraphModel) {
 			const target = mxCell.target ? mxCell.target.getId() : null;
 
 			const pathEdge = this.createPathEdge(mxCell.getId(), label, mxCell.getStyle(), index, source, target);
-			pathEdgeMap.set(pathEdge.id, pathEdge);
+			edgeMap.set(pathEdge.id, pathEdge);
 		} else if (mxCell.isVertex()) {
 			mxCellVertexMap.set(mxCell.getId(), mxCell);
 		}
@@ -555,7 +573,7 @@ PathsExplorer.prototype.createPathMaps = function (mxGraphModel) {
 
 	for (const [id, mxCell] of mxCellVertexMap) {
 		if (mxCell.getParent() && mxCell.getValue()) {
-			const pathEdge = pathEdgeMap.get(mxCell.getParent().getId());
+			const pathEdge = edgeMap.get(mxCell.getParent().getId());
 			if (pathEdge) {
 				pathEdge.label = this.getLabelValue(mxCell.getValue());
 			}
@@ -563,15 +581,15 @@ PathsExplorer.prototype.createPathMaps = function (mxGraphModel) {
 	}
 
 	var index = 0;
-	for (const [id, pathEdge] of pathEdgeMap) {
+	for (const [id, pathEdge] of edgeMap) {
 		if (pathEdge.source) {
 			const mxCell = mxCellMap.get(pathEdge.source);
 			if (mxCell) {
-				var pathNode = pathNodeMap.get(mxCell.getId());
+				var pathNode = nodeMap.get(mxCell.getId());
 				if (!pathNode) {
 					const label = mxCell.getValue() ? this.getLabelValue(mxCell.getValue()) : null;
 					pathNode = this.createPathNode(mxCell.getId(), label, mxCell.getStyle(), index++);
-					pathNodeMap.set(pathNode.id, pathNode);
+					nodeMap.set(pathNode.id, pathNode);
 				}
 				pathNode.sources.push(pathEdge);
 				if (pathNode.end) {
@@ -582,11 +600,11 @@ PathsExplorer.prototype.createPathMaps = function (mxGraphModel) {
 		if (pathEdge.target) {
 			const mxCell = mxCellMap.get(pathEdge.target);
 			if (mxCell) {
-				var pathNode = pathNodeMap.get(mxCell.getId());
+				var pathNode = nodeMap.get(mxCell.getId());
 				if (!pathNode) {
 					const label = mxCell.getValue() ? this.getLabelValue(mxCell.getValue()) : null;
 					pathNode = this.createPathNode(mxCell.getId(), label, mxCell.getStyle(), index++);
-					pathNodeMap.set(pathNode.id, pathNode);
+					nodeMap.set(pathNode.id, pathNode);
 				}
 				pathNode.targets.push(pathEdge);
 				if (pathNode.start) {
@@ -596,11 +614,11 @@ PathsExplorer.prototype.createPathMaps = function (mxGraphModel) {
 		}
 	}
 
-	return { pathNodeMap, pathEdgeMap };
+	return { nodeMap, edgeMap };
 }
 
 /**
- * Create graph edge
+ * Create graph edge. TODO: rename to createEdge
  */
 PathsExplorer.prototype.createPathEdge = function (id, label, style, order, source, target, path = null) {
 	return {
@@ -615,7 +633,7 @@ PathsExplorer.prototype.createPathEdge = function (id, label, style, order, sour
 };
 
 /**
- * Create graph node
+ * Create graph node.  TODO: rename to createNode
  */
 PathsExplorer.prototype.createPathNode = function (id, label, style, order, path = null, maxVisits = null, duration = null) {
 	return {
@@ -637,15 +655,16 @@ PathsExplorer.prototype.createPathNode = function (id, label, style, order, path
  * Create path arrays
  */
 PathsExplorer.prototype.walkPathMaps = function (pathMaps, maxDepth = Infinity, maxVisited = Infinity, duration = 1) {
-	const pathNodeMap = pathMaps.pathNodeMap;
+	const nodeMap = pathMaps.nodeMap;
 	const nodeArrays = [];
 	const edgeArrays = [];
-	const visitedArrays = [];
+	const visitedArrays = []; // TODO: not used
 	const pathArrays = [];
 	const durationArrays = [];
 
 	function walkNode(node, visited, depth, nodeArray, edgeArray, visitedArray, pathArray, durationArray) {
 		if (node.end) {
+			// TODO: skip repited paths
 			nodeArrays.push([...nodeArray]);
 			edgeArrays.push([...edgeArray]);
 			visitedArrays.push([...visitedArray]);
@@ -654,18 +673,18 @@ PathsExplorer.prototype.walkPathMaps = function (pathMaps, maxDepth = Infinity, 
 			return;
 		}
 
-		if (depth > maxDepth - 1) {
-			return;
+		if (depth >= maxDepth) {
+			return; // TODO: kept max depth paths
 		}
 
 		for (const edge of node.sources) {
-			const target = pathNodeMap.get(edge.target);
+			const target = nodeMap.get(edge.target);
 			const targetDuration = duration; // parseInt(target.duration) ? parseInt(target.duration) : duration;
 
 			const visit = visited.get(target.id);
 			if (visit) {
 				if (visit >= maxVisited) {
-					continue;
+					continue;  // TODO: kept max visited paths
 				}
 				visited.set(target.id, visit + 1);
 			} else {
@@ -690,7 +709,7 @@ PathsExplorer.prototype.walkPathMaps = function (pathMaps, maxDepth = Infinity, 
 		}
 	};
 
-	for (const [key, node] of pathNodeMap) {
+	for (const [key, node] of nodeMap) {
 		if (node.start) {
 			const nodeDuration = duration; // TODO: parseInt(node.duration) ? parseInt(node.duration) : duration;
 			walkNode(node, new Map([[node.id, 1]]), 1, [node], [], [], [node.path], [nodeDuration]);
@@ -746,33 +765,33 @@ PathsExplorer.prototype.createPlayPathArrays = function (pathArrays) {
  * Link path maps to SVG paths
  */
 PathsExplorer.prototype.linkPathsMaps = function (svgElement, pathMaps) {
-	for (const [key, pathNode] of pathMaps.pathNodeMap) {
+	for (const [id, node] of pathMaps.nodeMap) {
 
-		const nodeElement = svgElement.querySelector('g[data-cell-id="' + pathNode.id + '"]');
+		const nodeElement = svgElement.querySelector('g[data-cell-id="' + node.id + '"]');
 		if (nodeElement) {
 			const path = this.getNodePath(svgElement, nodeElement);
 			if (path) {
-				pathNode.path = path;
+				node.path = path;
 			}
 		}
 
-		for (const pathEdge of pathNode.sources) {
-			const pathElements = svgElement.querySelectorAll('g[data-cell-id="' + pathEdge.id + '"]>path');
+		for (const edge of node.sources) {
+			const pathElements = svgElement.querySelectorAll('g[data-cell-id="' + edge.id + '"]>path');
 			const pathElement = pathElements.length > 2 ? pathElements[1] : pathElements[0];
 			if (pathElement) {
 				const path = pathElement.getAttribute('d');
 				if (path) {
-					pathEdge.path = path;
+					edge.path = path;
 				}
 			}
 		}
-		for (const pathEdge of pathNode.targets) {
-			const pathElements = svgElement.querySelectorAll('g[data-cell-id="' + pathEdge.id + '"]>path');
+		for (const edge of node.targets) {
+			const pathElements = svgElement.querySelectorAll('g[data-cell-id="' + edge.id + '"]>path');
 			const pathElement = pathElements.length > 2 ? pathElements[1] : pathElements[0];
 			if (pathElement) {
 				const path = pathElement.getAttribute('d');
 				if (path) {
-					pathEdge.path = path;
+					edge.path = path;
 				}
 			}
 		}
@@ -923,10 +942,10 @@ PathsExplorer.prototype.createRoutePathsArrays = function (arrays) {
 	var longestRoute = arrays[0];
 	for (var index = 1; index < arrays.length; index++) {
 		const array = arrays[index];
-		if (array.length < shortestRoute.length) {
+		if (array.length < shortestRoute.length) { // TODO: shortest with the same length
 			shortestRoute = array;
 		}
-		if (array.length > longestRoute.length) {
+		if (array.length > longestRoute.length) { // TODO: longest with the same length
 			longestRoute = array;
 		}
 	}
@@ -984,7 +1003,7 @@ PathsExplorer.prototype.createStatPathMaps = function (pathArrays) {
 		const visitMap = new Map(); // Count nodes visits per path
 
 		const pathArray = pathArrays.nodes[index];
-		for (let pathIndex = 0; pathIndex < pathArray.length; pathIndex++) {
+		for (var pathIndex = 0; pathIndex < pathArray.length; pathIndex++) {
 			const node = pathArray[pathIndex];
 
 			if (!distinctSet.has(node.id)) {
@@ -1038,13 +1057,6 @@ PathsExplorer.prototype.createStatPathMaps = function (pathArrays) {
 			if (visits > 1) {
 				const cycles = visits - 1;
 
-				const distinct = distinctCycleMap.get(id);
-				if (distinct) {
-					distinctCycleMap.set(id, distinct + 1);
-				} else {
-					distinctCycleMap.set(id, 1);
-				}
-
 				const minCycles = minCycleMap.get(id);
 				if (minCycles) {
 					if (cycles < minCycles) {
@@ -1063,6 +1075,13 @@ PathsExplorer.prototype.createStatPathMaps = function (pathArrays) {
 					maxCycleMap.set(id, cycles);
 				}
 
+				const distinct = distinctCycleMap.get(id);
+				if (distinct) {
+					distinctCycleMap.set(id, distinct + 1);
+				} else {
+					distinctCycleMap.set(id, 1);
+				}
+
 				const totalCycles = totalCycleMap.get(id);
 				if (totalCycles) {
 					totalCycleMap.set(id, totalCycles + cycles);
@@ -1075,15 +1094,15 @@ PathsExplorer.prototype.createStatPathMaps = function (pathArrays) {
 
 	return {
 		'visits': {
-			'distinctMap': distinctVisitMap,
 			'minMap': minVisitMap,
 			'maxMap': maxVisitMap,
+			'distinctMap': distinctVisitMap,
 			'totalMap': totalVisitMap
 		},
 		'cycles': {
-			'distinctMap': distinctCycleMap,
 			'minMap': minCycleMap,
 			'maxMap': maxCycleMap,
+			'distinctMap': distinctCycleMap,
 			'totalMap': totalCycleMap
 		}
 	};
@@ -1109,15 +1128,15 @@ PathsExplorer.prototype.createStatLabelMaps = function (statPathMap) {
 PathsExplorer.prototype.createStatLabelMap = function (stats) {
 	const statLabelMap = new Map();
 	for (const [id, total] of stats.totalMap) {
-		var distinct = stats.distinctMap.get(id);
 		var min = stats.minMap.get(id);
 		var max = stats.maxMap.get(id);
+		var distinct = stats.distinctMap.get(id);
 
-		distinct = distinct ? distinct : 0;
 		min = min ? min : 0;
-		max = min ? min : 0;
+		max = max ? max : 0;
+		distinct = distinct ? distinct : 0;
 
-		const label = + distinct + '/' + min + '/' + max + '/' + (total ? total: 0);
+		const label = min + '/' + max +  '/' + distinct + '/' + (total ? total: 0);
 		statLabelMap.set(id, label);
 	}
 	return statLabelMap;
