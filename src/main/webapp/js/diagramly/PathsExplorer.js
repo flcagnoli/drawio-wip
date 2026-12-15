@@ -10,7 +10,10 @@ function PathsExplorer(srouceGraph, onClose) {
 
 	this.pathMaps = null;
 	this.pathArrays = null;
-	this.linearPathArrays = null;
+	this.playPathArrays = null;
+	this.routePathArrays = null;
+	this.statPathMaps = null;
+	this.statLabelMaps = null;
 
 	this.maxDepth = 50;
 	this.maxVisited = 2;
@@ -20,51 +23,134 @@ function PathsExplorer(srouceGraph, onClose) {
 	this.onClose = onClose;
 	this.closed = false;
 	this.playing = false;
+	this.routing = false;
+	this.stating = false;
 
 	this.openDialog = this.openDialog.bind(this);
 	this.play = this.play.bind(this);
+	this.route = this.route.bind(this);
+	this.stat = this.stat.bind(this);
 	this.close = this.close.bind(this);
 	this.handleKeys = this.handleKeys.bind(this);
 };
 
 /**
- * Pay animations, needs binding because use it use `this.playing`
+ * Pay animations, needs binding
  */
 PathsExplorer.prototype.play = function () {
+	if (!this.graphContainer) {
+		return;
+	}
+	const svgElement = this.graphContainer.querySelector('svg');
+	if (!svgElement) {
+		return;
+	}
 
-	if (this.graphContainer) {
-		const svgElement = this.graphContainer.querySelector('svg');
-		if (svgElement) {
+	if (!this.pathMaps) {
+		this.pathMaps = this.createPathMaps(this.graph.getModel());
+		this.linkPathsMaps(svgElement, this.pathMaps);
+		console.log(this.pathMaps);
+	}
 
-			if (!this.pathMaps) {
-				const svgElement = this.graphContainer.querySelector('svg');
-				if (svgElement) {
-					this.pathMaps = this.createPathMaps(this.graph.getModel());
-					this.linkPathsMaps(svgElement, this.pathMaps);
-					console.log(this.pathMaps);
-				}
-			}
+	if (!this.pathArrays && this.pathMaps) {
+		this.pathArrays = this.walkPathMaps(this.pathMaps, this.maxDepth, this.maxVisited, this.duration);
+		console.log(this.pathArrays);
+	}
 
-			if (!this.pathArrays && this.pathMaps) {
-				this.pathArrays = this.createPathArrays(this.pathMaps, this.maxDepth, this.maxVisited, this.duration);
-				console.log(this.pathArrays);
-			}
+	if (!this.playPathArrays && this.pathArrays) {
+		this.playPathArrays = this.createPlayPathArrays(this.pathArrays);
+		console.log(this.playPathArrays);
+	}
 
-			if (!this.linearPathArrays && this.pathArrays) {
-				this.linearPathArrays = this.createLinearPathArrays(this.pathArrays);
-				console.log(this.linearPathArrays);
-			}
-
-			if (!this.playing) {
-				if (this.linearPathArrays) {
-					this.playing = this.playLinearPathArrays(svgElement, this.linearPathArrays, this.speed);
-				}
-			} else {
-				svgElement.setCurrentTime(0);
-			}
+	if (this.playPathArrays) {
+		this.playing = this.animatePlayPathArrays(svgElement, this.playPathArrays, this.speed);
+		if (this.playing) {
+			console.log('playing');
+		} else {
+			console.log('re-playing');
 		}
 	}
-}
+};
+
+/**
+ * Toggle rotues, needs binding
+ */
+PathsExplorer.prototype.route = function () {
+	if (!this.graphContainer) {
+		return;
+	}
+	const svgElement = this.graphContainer.querySelector('svg');
+	if (!svgElement) {
+		return;
+	}
+
+	if (!this.pathMaps) {
+		this.pathMaps = this.createPathMaps(this.graph.getModel());
+		this.linkPathsMaps(svgElement, this.pathMaps);
+		console.log(this.pathMaps);
+	}
+
+	if (!this.pathArrays && this.pathMaps) {
+		this.pathArrays = this.walkPathMaps(this.pathMaps, this.maxDepth, this.maxVisited, this.duration);
+		console.log(this.pathArrays);
+	}
+
+	if (!this.routePathArrays && this.pathArrays) {
+		this.routePathArrays = this.createRoutePathsArrays(this.pathArrays.edges); // Edges or paths
+		console.log(this.routePathArrays);
+	}
+
+	if (this.routePathArrays) {
+		this.routing = this.annimateRoutePathArrays(svgElement, this.routePathArrays);
+		if (this.routing) {
+			console.log('routing');
+		} else {
+			console.log('toggle routing');
+		}
+	}
+};
+
+/**
+ * Toggle stats, needs binding
+ */
+PathsExplorer.prototype.stat = function () {
+	if (!this.graphContainer) {
+		return;
+	}
+	const svgElement = this.graphContainer.querySelector('svg');
+	if (!svgElement) {
+		return;
+	}
+
+	if (!this.pathMaps) {
+		this.pathMaps = this.createPathMaps(this.graph.getModel());
+		this.linkPathsMaps(svgElement, this.pathMaps);
+		console.log(this.pathMaps);
+	}
+
+	if (!this.pathArrays && this.pathMaps) {
+		this.pathArrays = this.walkPathMaps(this.pathMaps, this.maxDepth, this.maxVisited, this.duration);
+		console.log(this.pathArrays);
+	}
+
+	if ((!this.statPathMaps || !this.statLabelMaps) && this.pathArrays) {
+		this.statPathMaps = this.createStatPathMaps(this.pathArrays);
+		this.statLabelMaps = this.createStatLabelMaps(this.statPathMaps);
+
+		console.log(this.statPathMaps);
+		console.log(this.statLabelMaps);
+	}
+
+	if (this.statLabelMaps) {
+		// TODO: animate stat label maps
+		// this.stating = this.annimateStatLabelMaps(svgElement, this.statLabelMaps);
+		// if (this.stating) {
+		// 	console.log('stating');
+		// } else {
+		// 	console.log('toggle stating');
+		// }
+	}
+};
 
 /**
  * Opens a full-screen modal dialog and renders a read-only copy 
@@ -74,11 +160,6 @@ PathsExplorer.prototype.play = function () {
  */
 PathsExplorer.prototype.openDialog = function () {
 
-	// FIXME: keep tooltips
-	// if (this.sourceGraph.tooltipHandler != null) {
-	// 	this.sourceGraph.tooltipHandler.hide();
-	// }
-
 	if (!this.container) {
 		this.container = this.createContainer(this.sourceGraph);
 	}
@@ -87,7 +168,7 @@ PathsExplorer.prototype.openDialog = function () {
 		this.graphContainer = this.createGraphContainer();
 		this.container.appendChild(this.graphContainer);
 
-		const actions = this.createActions(this.play, this.close);
+		const actions = this.createActions(this.play, this.route, this.stat, this.close);
 		this.container.appendChild(actions);
 
 		window.addEventListener('keydown', this.handleKeys, true);
@@ -144,12 +225,12 @@ PathsExplorer.prototype.createGraphContainer = function () {
 	graphContainer.style.overflow = 'hidden';
 
 	return graphContainer;
-}
+};
 
 /**
  * Creates the actions top right
  */
-PathsExplorer.prototype.createActions = function (play, close) {
+PathsExplorer.prototype.createActions = function (play, route, stat, close) {
 	const actions = document.createElement('div');
 	actions.style.position = 'absolute';
 	actions.style.right = '14px';
@@ -158,17 +239,28 @@ PathsExplorer.prototype.createActions = function (play, close) {
 	actions.style.gap = '6px';
 	actions.style.zIndex = 1;
 
-	const playBtn = this.createButton('\u25b6', mxResources.get('play'), play);
-	playBtn.style.fontSize = '14px';
-	actions.appendChild(playBtn);
+	const playButton = this.createButton('\u25b6', mxResources.get('play'), play);
+	playButton.style.fontSize = '14px';
+	actions.appendChild(playButton);
 
-	const closeBtn = this.createButton('\u2715', mxResources.get('close'), close);
-	closeBtn.style.fontSize = '14px';
-	actions.appendChild(closeBtn);
+	const routeButton = this.createButton('\u219d', mxResources.get('route'), route);
+	routeButton.style.fontSize = '14px';
+	actions.appendChild(routeButton);
+
+	const statButton = this.createButton('#', mxResources.get('stats'), stat);
+	statButton.style.fontSize = '14px';
+	actions.appendChild(statButton);
+
+	const closeButton = this.createButton('\u2715', mxResources.get('close'), close);
+	closeButton.style.fontSize = '14px';
+	actions.appendChild(closeButton);
 
 	return actions;
-}
+};
 
+/**
+ * Creates and render a clone of the source graph in the container
+ */
 PathsExplorer.prototype.createGraph = function (graphContainer, sourceGraph) {
 	const graph = new Graph(graphContainer, null, null, sourceGraph.getStylesheet());
 	graph.resetViewOnRootChange = false;
@@ -194,7 +286,7 @@ PathsExplorer.prototype.createGraph = function (graphContainer, sourceGraph) {
 	graph.enableFlowAnimation = sourceGraph.enableFlowAnimation;
 	graph.shapeBackgroundColor = sourceGraph.shapeBackgroundColor;
 	graph.shapeForegroundColor = sourceGraph.shapeForegroundColor;
-	graph.hiddenTags = (sourceGraph.hiddenTags != null) ? sourceGraph.hiddenTags.slice() : [];
+	graph.hiddenTags = (sourceGraph.hiddenTags) ? sourceGraph.hiddenTags.slice() : [];
 	graph.setMeasureScale(sourceGraph.measureScale);
 
 	// TODO: review cell renderer for data-cell-id
@@ -203,16 +295,16 @@ PathsExplorer.prototype.createGraph = function (graphContainer, sourceGraph) {
 	cellRenderer.initializeShape = function (state) {
 		initializeShape.apply(this, arguments);
 		const shape = state.shape;
-		if (state != null && state.cell != null && state.cell.id != null &&
-			shape != null && shape.node != null) {
+		if (state && state.cell && state.cell.id &&
+			shape && shape.node) {
 			shape.node.setAttribute('data-cell-id', state.cell.id);
 		}
 	};
 	const initializeLabel = cellRenderer.initializeLabel;
 	cellRenderer.initializeLabel = function (state, shape) {
 		initializeLabel.apply(this, arguments);
-		if (state != null && state.cell != null && state.cell.id != null &&
-			shape != null && shape.node != null) {
+		if (state && state.cell && state.cell.id &&
+			shape && shape.node) {
 			shape.node.setAttribute('data-cell-id', state.cell.id + '-label');
 		}
 	};
@@ -224,7 +316,7 @@ PathsExplorer.prototype.createGraph = function (graphContainer, sourceGraph) {
 	graph.view.validate();
 
 	return graph;
-}
+};
 
 /**
  * Handles the keys for the buttons in the given overlay: Tab and Shift+Tab
@@ -265,7 +357,7 @@ PathsExplorer.prototype.handleKeys = function (evt) {
 			mxEvent.consume(evt);
 			return true;
 		}
-		else if ((evt.keyCode == 13 || evt.keyCode == 32) && active != null &&
+		else if ((evt.keyCode == 13 || evt.keyCode == 32) && active &&
 			active.nodeName == 'BUTTON' && this.container.contains(active)) {
 			active.click();
 			mxEvent.consume(evt);
@@ -275,7 +367,6 @@ PathsExplorer.prototype.handleKeys = function (evt) {
 
 	return false;
 };
-
 
 /**
  * Close the dialog. Needs binding because it use `this.graph.destroy`
@@ -287,22 +378,17 @@ PathsExplorer.prototype.close = function () {
 
 		window.removeEventListener('keydown', this.handleKeys, true);
 
-		// if (v != null) {
-		// 	resizeObserver.disconnect();
-		// 	resizeObserver = null;
-		// }
-
-		if (this.onClose != null) {
+		if (this.onClose) {
 			this.onClose();
 		}
 
-		if (this.graph != null) {
+		if (this.graph) {
 			this.graph.destroy();
 		} else {
 			console.warn('could not remove Paths Explorer graph');
 		}
 
-		if (this.container != null && this.container.parentNode != null) {
+		if (this.container && this.container.parentNode) {
 			this.container.parentNode.removeChild(this.container);
 		} else {
 			console.warn('could not remove Paths Explorer contaner');
@@ -374,7 +460,7 @@ PathsExplorer.prototype.createButton = function (text, title, funct) {
  * Returns true if the user prefers reduced motion.
  */
 PathsExplorer.prototype.isReducedMotion = function () {
-	return window.matchMedia != null && window.matchMedia(
+	return window.matchMedia && window.matchMedia(
 		'(prefers-reduced-motion: reduce)').matches;
 };
 
@@ -423,7 +509,7 @@ PathsExplorer.prototype.getLabelValue = function (value) {
 		}
 	}
 	return null;
-}
+};
 
 /**
  * Fit and center the graph 
@@ -440,7 +526,6 @@ PathsExplorer.prototype.fitAndCenter = function (graph) {
 		graph.view.scaleAndTranslate(1, 0, 0);
 	}
 };
-
 
 /**
  * Create graph maps for node and edges form a graph model
@@ -527,7 +612,7 @@ PathsExplorer.prototype.createPathEdge = function (id, label, style, order, sour
 		'target': target,
 		'path': path
 	}
-}
+};
 
 /**
  * Create graph node
@@ -546,22 +631,26 @@ PathsExplorer.prototype.createPathNode = function (id, label, style, order, path
 		'sources': [],
 		'targets': []
 	}
-}
+};
 
 /**
  * Create path arrays
  */
-PathsExplorer.prototype.createPathArrays = function (pathMaps, maxDepth = Infinity, maxVisited = Infinity, duration = 1) {
+PathsExplorer.prototype.walkPathMaps = function (pathMaps, maxDepth = Infinity, maxVisited = Infinity, duration = 1) {
 	const pathNodeMap = pathMaps.pathNodeMap;
 	const nodeArrays = [];
-	const durationArrays = [];
+	const edgeArrays = [];
+	const visitedArrays = [];
 	const pathArrays = [];
+	const durationArrays = [];
 
-	function walk(node, visited, depth, nodeArray, durationArray, pathArray) {
+	function walkNode(node, visited, depth, nodeArray, edgeArray, visitedArray, pathArray, durationArray) {
 		if (node.end) {
-			nodeArrays.push([...nodeArray])
-			durationArrays.push([...durationArray]);
+			nodeArrays.push([...nodeArray]);
+			edgeArrays.push([...edgeArray]);
+			visitedArrays.push([...visitedArray]);
 			pathArrays.push([...pathArray]);
+			durationArrays.push([...durationArray]);
 			return;
 		}
 
@@ -569,52 +658,56 @@ PathsExplorer.prototype.createPathArrays = function (pathMaps, maxDepth = Infini
 			return;
 		}
 
-		for (const edge of node.sources ?? []) {
-			const source = pathNodeMap.get(edge.target);
-			const sourceDuration = duration; // TODO: parseInt(target.duration) ? parseInt(target.duration) : duration;
+		for (const edge of node.sources) {
+			const target = pathNodeMap.get(edge.target);
+			const targetDuration = duration; // parseInt(target.duration) ? parseInt(target.duration) : duration;
 
-			const visit = visited.get(source.id);
+			const visit = visited.get(target.id);
 			if (visit) {
 				if (visit >= maxVisited) {
 					continue;
 				}
-				visited.set(source.id, visit + 1);
+				visited.set(target.id, visit + 1);
 			} else {
-				visited.set(source.id, 1);
+				visited.set(target.id, 1);
 			}
 
-			nodeArray.push(source);
-			durationArray.push(sourceDuration);
-			pathArray.push(edge.path, source.path);
+			nodeArray.push(target);
+			edgeArray.push(edge);
+			visitedArray.push({ 'node': node, 'edge': edge });
+			pathArray.push(edge.path, target.path);
+			durationArray.push(targetDuration);
 
-			walk(source, visited, depth + 1, nodeArray, durationArray, pathArray);
+			walkNode(target, visited, depth + 1, nodeArray, edgeArray, visitedArray, pathArray, durationArray);
 
-			pathArray.splice(-2);
 			durationArray.splice(-1);
+			pathArray.splice(-2);
+			visitedArray.splice(-1);
+			edgeArray.splice(-1);
 			nodeArray.splice(-1);
 
-			visited.delete(source.id);
+			visited.delete(target.id);
 		}
 	};
 
 	for (const [key, node] of pathNodeMap) {
 		if (node.start) {
 			const nodeDuration = duration; // TODO: parseInt(node.duration) ? parseInt(node.duration) : duration;
-			walk(node, new Map([[node.id, 1]]), 1, [node], [nodeDuration], [node.path]);
+			walkNode(node, new Map([[node.id, 1]]), 1, [node], [], [], [node.path], [nodeDuration]);
 		}
 	}
 
-	return { 'nodes': nodeArrays, 'durations': durationArrays, 'paths': pathArrays };
+	return { 'nodes': nodeArrays, 'edges': edgeArrays, 'visited': visitedArrays, 'paths': pathArrays, 'durations': durationArrays };
 };
 
 /**
- * Create linear path arrays
+ * Create play path arrays
  */
-PathsExplorer.prototype.createLinearPathArrays = function (pathArrays) {
-	const linearLabelArray = pathArrays.nodes.map(nodeArray =>
+PathsExplorer.prototype.createPlayPathArrays = function (pathArrays) {
+	const labelArray = pathArrays.nodes.map(nodeArray =>
 		nodeArray.map((node, index) => (index === 0 ? node.label : node.label)).join(" > ")
 	);
-	const linearPathArray = pathArrays.paths.map(pathArray => {
+	const pathArray = pathArrays.paths.map(pathArray => {
 		const paths = [];
 		for (var index = 0; index < pathArray.length; index++) {
 			const path = pathArray[index];
@@ -629,23 +722,24 @@ PathsExplorer.prototype.createLinearPathArrays = function (pathArrays) {
 		}
 		return paths.join(" ");
 	});
-	const linearDurationArray = pathArrays.durations.map(durationArray =>
+	const durationArray = pathArrays.durations.map(durationArray =>
 		durationArray.reduce((a, b) => a + b, 0)
 	);
-	const linearVisitArray = pathArrays.nodes.map((nodeArray) => {
-		const visits = new Map();
+	const visitArray = pathArrays.nodes.map((nodeArray) => {
+		const visitMap = new Map();
 		for (var index = 0; index < nodeArray.length; index++) {
 			const node = nodeArray[index];
-			const count = visits.get(node.id);
+			const count = visitMap.get(node.id);
 			if (!count) {
-				visits.set(node.id, 1);
+				visitMap.set(node.id, 1);
 			} else {
-				visits.set(node.id, count + 1);
+				visitMap.set(node.id, count + 1);
 			}
 		}
-		return [...visits.entries()];
+		return [...visitMap.entries()];
 	});
-	return { 'labels': linearLabelArray, 'paths': linearPathArray, 'durations': linearDurationArray, 'visits': linearVisitArray };
+
+	return { 'labels': labelArray, 'paths': pathArray, 'durations': durationArray, 'visits': visitArray };
 };
 
 /**
@@ -690,7 +784,7 @@ PathsExplorer.prototype.linkPathsMaps = function (svgElement, pathMaps) {
 */
 PathsExplorer.prototype.getNodePath = function (svgElement, nodeElement) {
 	const targetElement = nodeElement;
-	if (nodeElement != null) {
+	if (nodeElement) {
 		const bbox = nodeElement.getBBox();
 		const point = svgElement.createSVGPoint();
 		point.x = bbox.x + bbox.width / 2;
@@ -707,11 +801,11 @@ PathsExplorer.prototype.getNodePath = function (svgElement, nodeElement) {
 
 
 /**
- * Play linear path arrays by adding circles with animations
+ * Toggle play path arrays by adding circles with animations
  */
-PathsExplorer.prototype.playLinearPathArrays = function (svgElement, linearPathArrays, speed = 0.6) {
-	const paths = linearPathArrays.paths;
-	const durations = linearPathArrays.durations;
+PathsExplorer.prototype.animatePlayPathArrays = function (svgElement, playPathArrays, speed = 0.6) {
+	const paths = playPathArrays.paths;
+	const durations = playPathArrays.durations;
 
 	var groupElement = svgElement.querySelector('svg>g');
 	if (!groupElement) {
@@ -724,6 +818,7 @@ PathsExplorer.prototype.playLinearPathArrays = function (svgElement, linearPathA
 			playGroupElement.setAttribute('data-cell-id', 'path-explorer-play');
 			groupElement.appendChild(playGroupElement);
 		} else {
+			svgElement.setCurrentTime(0);
 			return false;
 		}
 
@@ -770,5 +865,260 @@ PathsExplorer.prototype.playLinearPathArrays = function (svgElement, linearPathA
 	return false;
 };
 
+/*
+ * Toggle route paths
+*/
+PathsExplorer.prototype.annimateRoutePathArrays = function (svgElement, routePathArrays) {
+
+	var groupElement = svgElement.querySelector('svg>g');
+	if (!groupElement) {
+		groupElement = svgElement;
+	}
+	if (groupElement) {
+		var routeGroupElement = groupElement.querySelector('g[data-cell-id="path-explorer-routes"]');
+		if (!routeGroupElement) {
+			routeGroupElement = document.createElementNS('http://www.w3.org/2000/svg', 'g');
+			routeGroupElement.setAttribute('data-cell-id', 'path-explorer-routes');
+			groupElement.prepend(routeGroupElement);
+		} else {
+			if (routeGroupElement.hasAttribute('display')) {
+				routeGroupElement.removeAttribute('display');
+			} else {
+				routeGroupElement.setAttribute('display', 'none');
+			}
+			return false;
+		}
+
+		const shortestPath = routePathArrays.shortest;
+		const longestPath = routePathArrays.longest;
+
+		const longestElement = document.createElementNS('http://www.w3.org/2000/svg', 'path');
+		longestElement.setAttribute('id', 'path-explorer-route-longest');
+		longestElement.setAttribute('d', longestPath);
+		longestElement.setAttribute('fill', 'none');
+		longestElement.setAttribute('stroke-width', '6');
+		longestElement.setAttribute('stroke', '#e49090');
+		routeGroupElement.appendChild(longestElement);
+
+		const shortestElement = document.createElementNS('http://www.w3.org/2000/svg', 'path');
+		shortestElement.setAttribute('id', 'path-explorer-route-shortest');
+		shortestElement.setAttribute('d', shortestPath);
+		shortestElement.setAttribute('fill', 'none');
+		shortestElement.setAttribute('stroke-width', '3');
+		shortestElement.setAttribute('stroke', '#90e4ba');
+		routeGroupElement.appendChild(shortestElement);
+
+		return true;
+	}
+
+	return false;
+};
+
+/*
+ * Create a shortest and longest route paths. Support path, nodes or
+ * edge arrays
+*/
+PathsExplorer.prototype.createRoutePathsArrays = function (arrays) {
+	var shortestRoute = arrays[0];
+	var longestRoute = arrays[0];
+	for (var index = 1; index < arrays.length; index++) {
+		const array = arrays[index];
+		if (array.length < shortestRoute.length) {
+			shortestRoute = array;
+		}
+		if (array.length > longestRoute.length) {
+			longestRoute = array;
+		}
+	}
+	console.log(shortestRoute);
+	console.log(longestRoute);
+
+	const shortestRoutePath = this.createLinearPathsArrays(shortestRoute);
+	const longestRoutePath = this.createLinearPathsArrays(longestRoute);
+
+	return { 'shortest': shortestRoutePath, 'longest': longestRoutePath }
+};
+
+/*
+ * Create a linear path form a path arrays, or node arrays, or edge arrays.
+ * Path are interrupted, it respect intermediate moves between path, node or edge.
+*/
+PathsExplorer.prototype.createLinearPathsArrays = function (arrays) {
+	const paths = [];
+	for (var index = 0; index < arrays.length; index++) {
+		const array = arrays[index];
+		if (array) {
+			if (typeof array == "string" && array.trim().length > 0) {
+				paths.push(array);
+			} else if (array.path && typeof array.path == "string" && array.path.trim().length > 0) {
+				paths.push(array.path);
+			}
+		}
+	}
+	if (paths.length <= 0) {
+		return null;
+	}
+	return paths.join(" ");
+};
+
+/*
+ * Create visit and cycle stats for each node
+*/
+PathsExplorer.prototype.createStatPathMaps = function (pathArrays) {
+
+	const distinctVisitMap = new Map(); // Distinct paths per node
+	const minVisitMap = new Map(); // Min visits per node, across all paths
+	const maxVisitMap = new Map(); // Max visits per node, across all paths
+	const totalVisitMap = new Map(); // Total visits per node, across all paths
+
+	const distinctCycleMap = new Map(); // Distinct cycles, across all paths
+	const minCycleMap = new Map(); // Min cycles per node, across all paths
+	const maxCycleMap = new Map(); // Min cycles per node, across all paths
+	const totalCycleMap = new Map(); // Min cycles per node, across all paths
+
+	// TODO: maxDeep and maxVisits stat maps
+
+	for (var index = 0; index < pathArrays.nodes.length; index++) {
+
+		const distinctSet = new Set(); // Distinct nodes per path
+		const visitMap = new Map(); // Count nodes visits per path
+
+		const pathArray = pathArrays.nodes[index];
+		for (let pathIndex = 0; pathIndex < pathArray.length; pathIndex++) {
+			const node = pathArray[pathIndex];
+
+			if (!distinctSet.has(node.id)) {
+				distinctSet.add(node.id);
+			}
+
+			const visits = visitMap.get(node.id);
+			if (visits) {
+				visitMap.set(node.id, visits + 1);
+			} else {
+				visitMap.set(node.id, 1)
+			}
+		}
+
+		for (const id of distinctSet) {
+			const distinct = distinctVisitMap.get(id);
+			if (distinct) {
+				distinctVisitMap.set(id, distinct + 1);
+			} else {
+				distinctVisitMap.set(id, 1);
+			}
+		}
+
+		for (const [id, visits] of visitMap) {
+			const minVisits = minVisitMap.get(id);
+			if (minVisits) {
+				if (visits < minVisits) {
+					minVisitMap.set(id, visits);
+				}
+			} else {
+				minVisitMap.set(id, visits);
+			}
+
+			const maxVisits = maxVisitMap.get(id);
+			if (maxVisits) {
+				if (visits > maxVisits) {
+					maxVisitMap.set(id, visits);
+				}
+			} else {
+				maxVisitMap.set(id, visits);
+			}
+
+			const totalVisits = totalVisitMap.get(id);
+			if (totalVisits) {
+				totalVisitMap.set(id, totalVisits + visits);
+			} else {
+				totalVisitMap.set(id, visits);
+			}
+
+			// Cycles, more than 1 visit per path
+			if (visits > 1) {
+				const cycles = visits - 1;
+
+				const distinct = distinctCycleMap.get(id);
+				if (distinct) {
+					distinctCycleMap.set(id, distinct + 1);
+				} else {
+					distinctCycleMap.set(id, 1);
+				}
+
+				const minCycles = minCycleMap.get(id);
+				if (minCycles) {
+					if (cycles < minCycles) {
+						minCycleMap.set(id, cycles);
+					}
+				} else {
+					minCycleMap.set(id, cycles);
+				}
+
+				const maxCycles = maxCycleMap.get(id);
+				if (maxCycles) {
+					if (cycles > maxCycles) {
+						maxCycleMap.set(id, cycles);
+					}
+				} else {
+					maxCycleMap.set(id, cycles);
+				}
+
+				const totalCycles = totalCycleMap.get(id);
+				if (totalCycles) {
+					totalCycleMap.set(id, totalCycles + cycles);
+				} else {
+					totalCycleMap.set(id, cycles);
+				}
+			}
+		}
+	}
+
+	return {
+		'visits': {
+			'distinctMap': distinctVisitMap,
+			'minMap': minVisitMap,
+			'maxMap': maxVisitMap,
+			'totalMap': totalVisitMap
+		},
+		'cycles': {
+			'distinctMap': distinctCycleMap,
+			'minMap': minCycleMap,
+			'maxMap': maxCycleMap,
+			'totalMap': totalCycleMap
+		}
+	};
+};
 
 
+/*
+ * Create visit and cycle stat labels maps
+*/
+PathsExplorer.prototype.createStatLabelMaps = function (statPathMap) {
+	const vistsStatLabelMaps = this.createStatLabelMap(statPathMap.visits);
+	const cycleStatLabelMaps = this.createStatLabelMap(statPathMap.cycles);
+
+	return {
+		'visits': vistsStatLabelMaps,
+		'cycles': cycleStatLabelMaps
+	}
+}
+
+/*
+ * Create distint/min/max/total stats label map 
+*/
+PathsExplorer.prototype.createStatLabelMap = function (stats) {
+	const statLabelMap = new Map();
+	for (const [id, total] of stats.totalMap) {
+		var distinct = stats.distinctMap.get(id);
+		var min = stats.minMap.get(id);
+		var max = stats.maxMap.get(id);
+
+		distinct = distinct ? distinct : 0;
+		min = min ? min : 0;
+		max = min ? min : 0;
+
+		const label = + distinct + '/' + min + '/' + max + '/' + (total ? total: 0);
+		statLabelMap.set(id, label);
+	}
+	return statLabelMap;
+}
