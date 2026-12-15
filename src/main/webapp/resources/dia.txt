@@ -3742,3 +3742,5 @@ cfgAboutDialogHelp=The version at the end of the Help menu opens About draw.io, 
 managedByOrganization=Managed by your organization
 managedByOrganizationKeys=Managed by your organization: {1}
 paths=Paths
+routes=Routes
+stats=Stats
