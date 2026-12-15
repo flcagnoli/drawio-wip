@@ -116,12 +116,20 @@ PathsExplorer.prototype.route = function () {
 		this.clearStatus();
 		if (this.routing) {
 			const routeStatus =
-				(this.routePathArrays.shortests.length > 1 ? 'Shortests(' + this.routePathArrays.shortests.length + ') and ' : 'Shortest and ') +
-				(this.routePathArrays.longests.length > 1 ? 'longests(' + this.routePathArrays.longests.length + ') ' : 'longest ') +
-				'routes';
+				'Routes: &nbsp;' +
+				'<span style="width:0.80em;height:0.80em;background:#90e4ba;"></span>&nbsp;' +
+				(this.routePathArrays.shortests.length > 1 ?
+					'shortests(' +
+					this.routePathArrays.shortests.length + ')&nbsp;' :
+					'shortest&nbsp;') +
+				'<span style="width:0.80em;height:0.80em;background:#e49090;"></span>&nbsp;' +
+				(this.routePathArrays.longests.length > 1 ?
+					'longests(' +
+					this.routePathArrays.longests.length + ')' :
+					'longest');
 			this.setStatus(routeStatus);
 		} else {
-			this.setStatus('Not displaying routes', 3);
+			this.setStatus('Routes hidden', 3);
 		}
 	}
 };
@@ -459,11 +467,11 @@ PathsExplorer.prototype.setStatus = function (message, timeout, timeoutMessage) 
 		this.statusTimeout = null;
 	}
 
-	statusMessage.textContent = message ? message : '';
+	statusMessage.innerHTML = message ? message : '';
 
-	if ( timeout && timeout > 0) {
+	if (timeout && timeout > 0) {
 		this.statusTimeout = setTimeout(() => {
-			statusMessage.textContent = timeoutMessage ? timeoutMessage : '';
+			statusMessage.innerHTML = timeoutMessage ? timeoutMessage : '';
 			this.statusTimeout = null;
 		}, Math.round(timeout * 1000));
 	}
@@ -487,7 +495,7 @@ PathsExplorer.prototype.createStatusContainer = function (title) {
 	statusContainer.style.justifyContent = 'left';
 	statusContainer.style.borderRadius = '10px';
 	statusContainer.style.fontFamily = 'inherit';
-	statusContainer.style.fontSize = '12px';
+	statusContainer.style.fontSize = '14px';
 	// status.style.color = 'inherit';
 	// status.style.cursor = 'pointer';
 	// status.style.backgroundColor = 'rgba(127, 127, 127, 0.12)';
