@@ -101,7 +101,7 @@ Toolbar.prototype.init = function()
 		layoutMenu.setAttribute('title', mxResources.get('layout'));
 	}));
 
-	PathsExplorer.prototype.addToolbarButton(this);
+	if (typeof PathsExplorer === "function") PathsExplorer.prototype.addToolbarButton(this);
 };
 
 /**
