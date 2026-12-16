@@ -16,8 +16,8 @@ function PathsExplorer(srouceGraph, onClose) {
 	this.statPathMaps = null;
 	this.statLabelMaps = null;
 
-	this.maxDepth = 40;
-	this.maxVisited = 4;
+	this.maxDepth = 30;
+	this.maxVisited = 3;
 	this.duration = 1;
 	this.speed = 0.6;
 
@@ -27,18 +27,34 @@ function PathsExplorer(srouceGraph, onClose) {
 	this.routing = false;
 	this.stating = false;
 
-	this.openDialog = this.openDialog.bind(this);
-	this.play = this.play.bind(this);
-	this.route = this.route.bind(this);
-	this.stat = this.stat.bind(this);
-	this.close = this.close.bind(this);
-	this.handleKeys = this.handleKeys.bind(this);
-
 	this.statusTimeout = null;
 	this.clearStatus = this.clearStatus.bind(this);
 	this.setStatus = this.setStatus.bind(this);
 
+	// Bindings
+	this.openDialog = PathsExplorer.prototype.openDialog.bind(this);
+	this.play = PathsExplorer.prototype.play.bind(this);
+	this.route = PathsExplorer.prototype.route.bind(this);
+	this.stat = PathsExplorer.prototype.stat.bind(this);
+	this.close = PathsExplorer.prototype.close.bind(this);
+	this.handleKeys = PathsExplorer.prototype.handleKeys.bind(this);
 };
+
+/**
+ * Add a button to the toolbar, using a encoded SVG image, 
+ * similar src\main\webapp\js\grapheditor\Editor.js images
+ * 
+ * <svg xmlns="http://www.w3.org/2000/svg" height="24px" viewBox="0 -960 960 960" width="24px" fill="#000000">
+ *    <path d="M240-760L760-480L240-200Z" />
+ * </svg>
+ */
+PathsExplorer.prototype.addToolbarButton = function (toolbar) {
+	const toolbarImage = "data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIGhlaWdodD0iMjRweCIgdmlld0JveD0iMCAtOTYwIDk2MCA5NjAiIHdpZHRoPSIyNHB4IiBmaWxsPSIjMDAwMDAwIj48cGF0aCBkPSJNMjQwLTc2MEw3NjAtNDgwTDI0MC0yMDBaIiAvPjwvc3ZnPg==";
+	var pathsButton = toolbar.editorUi.addButton(toolbarImage, mxResources.get('paths'), mxUtils.bind(toolbar, function () {
+		new PathsExplorer(toolbar.editorUi.editor.graph, mxUtils.bind(toolbar, function () { })).openDialog();
+	}), toolbar.container);
+	pathsButton.setAttribute('data-min-width', toolbar.minWidth - 120);
+}
 
 /**
  * Pay animations, needs binding
@@ -112,7 +128,7 @@ PathsExplorer.prototype.route = function () {
 	}
 
 	if (this.routePathArrays) {
-		this.routing = this.annimateRoutePathArrays(svgElement, this.routePathArrays);
+		this.routing = this.animateRoutePathArrays(svgElement, this.routePathArrays);
 		this.clearStatus();
 		if (this.routing) {
 			const routeStatus = 'Routes:&nbsp;' +
@@ -170,12 +186,12 @@ PathsExplorer.prototype.stat = function () {
 	}
 
 	if (this.statLabelMaps) {
-		this.stating = this.annimateStatLabelMaps(svgElement, this.statLabelMaps);
+		this.stating = this.animateStatLabelMaps(svgElement, this.statLabelMaps);
 		this.clearStatus();
 		if (this.stating) {
 			const statStatus = 'Stats:&nbsp;' +
-				'<span style="color: #e49090;">#visits</span>&nbsp;' +
-				'<span style="color: #ec3e3e">\u21BBcycles</span>';
+				'<span style="color: #e49090;">#visits total</span>&nbsp;' +
+				'<span style="color: #ec3e3e">\u21BBcycles max/path</span>';
 			this.setStatus(statStatus);
 		} else {
 			this.setStatus('Stats hidden', 3);
@@ -278,11 +294,11 @@ PathsExplorer.prototype.createActions = function (play, route, stat, close) {
 	const playButton = this.createButton('\u25b6', mxResources.get('play'), play);
 	actions.appendChild(playButton);
 
-	const routeButton = this.createButton('\u21D2', mxResources.get('routes'), route);
-	actions.appendChild(routeButton);
-
 	const statButton = this.createButton('#', mxResources.get('stats'), stat);
 	actions.appendChild(statButton);
+
+	const routeButton = this.createButton('\u21D2', mxResources.get('routes'), route);
+	actions.appendChild(routeButton);
 
 	const closeButton = this.createButton('\u2715', mxResources.get('close'), close);
 	actions.appendChild(closeButton);
@@ -472,7 +488,6 @@ PathsExplorer.prototype.setStatus = function (message, timeout, timeoutMessage) 
 	return message;
 };
 
-
 /**
  * Creates status container similar to button.
  */
@@ -573,7 +588,7 @@ PathsExplorer.prototype.isReducedMotion = function () {
 		'(prefers-reduced-motion: reduce)').matches;
 };
 
-/*
+/**
  * Fast strip HTML tags for labels, also non-breaking space entities
  * and placeholders 
 */
@@ -590,7 +605,7 @@ PathsExplorer.prototype.fastStripHtml = function (html) {
 	return null;
 }
 
-/*
+/**
  * Extract labels for values, process placeholders
  * if possible, and strip HTML  
 */
@@ -766,18 +781,20 @@ PathsExplorer.prototype.walkPathMaps = function (pathMaps, maxDepth = Infinity, 
 	const nodeMap = pathMaps.nodeMap;
 	const nodeArrays = [];
 	const edgeArrays = [];
-	const visitedArrays = []; // TODO: visitedArrays consolidation
 	const pathArrays = [];
 	const durationArrays = [];
 
-	function walkNode(node, visited, depth, nodeArray, edgeArray, visitedArray, pathArray, durationArray) {
+	const visitedArrays = []; // TODO: visitedArrays consolidation
+
+	function walkNode(node, visited, depth, nodeArray, edgeArray, pathArray, durationArray, visitedArray) {
 		if (node.end) {
-			// TODO: repeted paths
+			// TODO: limit and repeted paths
 			nodeArrays.push([...nodeArray]);
 			edgeArrays.push([...edgeArray]);
-			visitedArrays.push([...visitedArray]);
 			pathArrays.push([...pathArray]);
 			durationArrays.push([...durationArray]);
+
+			visitedArrays.push([...visitedArray]);
 			return;
 		}
 
@@ -792,7 +809,7 @@ PathsExplorer.prototype.walkPathMaps = function (pathMaps, maxDepth = Infinity, 
 			const visit = visited.get(target.id);
 			if (visit) {
 				if (visit >= maxVisited) {
-					continue;  // TODO: kept max visited paths
+					continue;  // TODO: kept max visited nodes
 				}
 				visited.set(target.id, visit + 1);
 			} else {
@@ -801,15 +818,17 @@ PathsExplorer.prototype.walkPathMaps = function (pathMaps, maxDepth = Infinity, 
 
 			nodeArray.push(target);
 			edgeArray.push(edge);
-			visitedArray.push({ 'node': node, 'edge': edge });
 			pathArray.push(edge.path, target.path);
 			durationArray.push(targetDuration);
 
-			walkNode(target, visited, depth + 1, nodeArray, edgeArray, visitedArray, pathArray, durationArray);
+			visitedArray.push({ 'node': node, 'edge': edge });
+
+			walkNode(target, visited, depth + 1, nodeArray, edgeArray, pathArray, durationArray, visitedArray);
+
+			visitedArray.splice(-1);
 
 			durationArray.splice(-1);
 			pathArray.splice(-2);
-			visitedArray.splice(-1);
 			edgeArray.splice(-1);
 			nodeArray.splice(-1);
 
@@ -820,11 +839,11 @@ PathsExplorer.prototype.walkPathMaps = function (pathMaps, maxDepth = Infinity, 
 	for (const [key, node] of nodeMap) {
 		if (node.start) {
 			const nodeDuration = duration; // TODO: parseInt(node.duration) ? parseInt(node.duration) : duration;
-			walkNode(node, new Map([[node.id, 1]]), 1, [node], [], [], [node.path], [nodeDuration]);
+			walkNode(node, new Map([[node.id, 1]]), 1, [node], [], [node.path], [nodeDuration], []);
 		}
 	}
 
-	return { 'nodes': nodeArrays, 'edges': edgeArrays, 'visited': visitedArrays, 'paths': pathArrays, 'durations': durationArrays };
+	return { 'nodes': nodeArrays, 'edges': edgeArrays, 'paths': pathArrays, 'durations': durationArrays, 'visited': visitedArrays };
 };
 
 /**
@@ -918,7 +937,7 @@ PathsExplorer.prototype.linkPathsMaps = function (svgElement, pathMaps) {
 	}
 };
 
-/*
+/**
  * Get the path for a SVG node elements
 */
 PathsExplorer.prototype.getNodePath = function (svgElement, nodeElement) {
@@ -937,7 +956,6 @@ PathsExplorer.prototype.getNodePath = function (svgElement, nodeElement) {
 	}
 	return null;
 };
-
 
 /**
  * Toggle play path arrays by adding circles with animations
@@ -1004,10 +1022,10 @@ PathsExplorer.prototype.animatePlayPathArrays = function (svgElement, playPathAr
 	return false;
 };
 
-/*
+/**
  * Add or toggle route paths
 */
-PathsExplorer.prototype.annimateRoutePathArrays = function (svgElement, routePathArrays) {
+PathsExplorer.prototype.animateRoutePathArrays = function (svgElement, routePathArrays) {
 
 	var groupElement = svgElement.querySelector('svg>g');
 	if (!groupElement) {
@@ -1036,7 +1054,7 @@ PathsExplorer.prototype.annimateRoutePathArrays = function (svgElement, routePat
 			longestElement.setAttribute('id', 'paths-explorer-route-longest' + index);
 			longestElement.setAttribute('d', longestPath);
 			longestElement.setAttribute('fill', 'none');
-			longestElement.setAttribute('stroke-width', '6');
+			longestElement.setAttribute('stroke-width', '4');
 			longestElement.setAttribute('stroke', '#e49090');
 			routeGroupElement.appendChild(longestElement);
 		}
@@ -1048,7 +1066,7 @@ PathsExplorer.prototype.annimateRoutePathArrays = function (svgElement, routePat
 			shortestElement.setAttribute('id', 'paths-explorer-route-shortest');
 			shortestElement.setAttribute('d', shortestPath);
 			shortestElement.setAttribute('fill', 'none');
-			shortestElement.setAttribute('stroke-width', '3');
+			shortestElement.setAttribute('stroke-width', '2');
 			shortestElement.setAttribute('stroke', '#90e4ba');
 			routeGroupElement.appendChild(shortestElement);
 		}
@@ -1059,7 +1077,7 @@ PathsExplorer.prototype.annimateRoutePathArrays = function (svgElement, routePat
 	return false;
 };
 
-/*
+/**
  * Create a shortest and longest route paths. Supports path, nodes or
  * edge arrays
 */
@@ -1101,7 +1119,7 @@ PathsExplorer.prototype.createRoutePathArrays = function (arrays) {
 	return { 'shortests': shortestRoutePaths, 'longests': longestRoutePaths };
 };
 
-/*
+/**
  * Create a linear route path form a arrays. Supports path, node arrays, or edge arrays.
  * Path are interrupted, respecting intermediate moves, contrary to play arrays where 
  * dots move continually over nodes and edges.
@@ -1124,7 +1142,7 @@ PathsExplorer.prototype.createLinearRoutePathArrays = function (arrays) {
 	return paths.join(" ");
 };
 
-/*
+/**
  * Create visit and cycle stats for each node
 */
 PathsExplorer.prototype.createStatPathMaps = function (pathArrays) {
@@ -1252,8 +1270,7 @@ PathsExplorer.prototype.createStatPathMaps = function (pathArrays) {
 	};
 };
 
-
-/*
+/**
  * Create visit and cycle stat labels maps
 */
 PathsExplorer.prototype.createStatLabelMaps = function (statPathMap) {
@@ -1266,7 +1283,7 @@ PathsExplorer.prototype.createStatLabelMaps = function (statPathMap) {
 	};
 }
 
-/*
+/**
  * Create distint/min/max/total stats label map. Labels are short stat, titles 	
  * includes all stats. Is label not total nor max, then distinct
 */
@@ -1289,10 +1306,10 @@ PathsExplorer.prototype.createStatLabelMap = function (stats, icon, legend, isLa
 	return statLabelMap;
 }
 
-/*
+/**
  * Add or toggle stats to nodes
 */
-PathsExplorer.prototype.annimateStatLabelMaps = function (svgElement, statLabelMaps) {
+PathsExplorer.prototype.animateStatLabelMaps = function (svgElement, statLabelMaps) {
 
 	var groupElement = svgElement.querySelector('svg>g');
 	if (!groupElement) {
