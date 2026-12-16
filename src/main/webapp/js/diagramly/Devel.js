@@ -341,7 +341,6 @@ mxscript(drawDevUrl + 'js/diagramly/UsedShapes.js');
 mxscript(drawDevUrl + 'js/diagramly/PanelHost.js');
 mxscript(drawDevUrl + 'js/diagramly/TouchSupport.js');
 mxscript(drawDevUrl + 'js/diagramly/PreviewDialog.js');
-mxscript(drawDevUrl + 'js/diagramly/PathsExplorer.js');
 mxscript(drawDevUrl + 'js/diagramly/TemplateBrowser.js');
 mxscript(drawDevUrl + 'js/diagramly/StartScreen.js');
 mxscript(drawDevUrl + 'js/diagramly/EditStyle.js');
@@ -480,3 +479,6 @@ if (urlParams['orgChartDev'] == '1')
 
 // Miro Import
 mxscript(drawDevUrl + 'js/diagramly/miro/MiroImporter.js');
+
+// Paths Explorer Import
+mxscript(drawDevUrl + 'js/diagramly/PathsExplorer.js');

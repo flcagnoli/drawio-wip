@@ -243,7 +243,6 @@ var DEV_MANIFEST = [
   "js/diagramly/Pages.js",
   "js/diagramly/PanelHost.js",
   "js/diagramly/PreviewDialog.js",
-  "js/diagramly/PathsExplorer.js",
   "js/diagramly/PropertiesLayout.js",
   "js/diagramly/RemoteFile.js",
   "js/diagramly/RemoteLibrary.js",
@@ -377,7 +376,8 @@ var DEV_MANIFEST = [
   "js/plantuml/drawio-plantuml.min.js",
   "js/rough/rough.min.js",
   "js/sanitizer/purify.min.js",
-  "js/spin/spin.min.js"
+  "js/spin/spin.min.js",
+  "js/diagramly/PathsExplorer.js"
 ];
 
 // ignoreURLParametersMatching:[/.*/] - strip every query parameter on lookup.

@@ -1,8 +1,9 @@
-12-DEC-2023: PathsExplorer.js integration
-- Adds PathsExplorer.js to build.xml, Devel.js and service-worker.js
-- Add Editor.pathsImage to Editor.js
-- Add translation for paths to dia.txt(paths=Paths)
-- Add just paths button to Toolbar.js
+12-DEC-2023: PathsExplorer.js
+- Add a button to Toolbar.js, just one line at the end of init
+- Add translations just to dia.txt, paths=Paths, routes=Routes, stats=Stats
+- Add PathsExplorer.js to Devel.js, at the end of the code
+- Add PathsExplorer.js to service-worker.js, at the end of DEV_MANIFEST
+- Add PathsExplorer.js to build.xml, a separate sources at the end of `Compile base.min.js components (for app)` and `Step 9: Compile full app with cloud integrations`
 
 07-DEC-2026: 32.8.3
 

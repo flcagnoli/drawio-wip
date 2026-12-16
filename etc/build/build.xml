@@ -539,7 +539,6 @@ OUTPUT FILES (in src/main/webapp/js/):
 				<file name="PanelHost.js" />
 				<file name="TouchSupport.js" />
 				<file name="PreviewDialog.js" />
-				<file name="PathsExplorer.js" />
 				<file name="TemplateBrowser.js" />
 				<file name="StartScreen.js" />
 				<file name="EditStyle.js" />
@@ -584,6 +583,11 @@ OUTPUT FILES (in src/main/webapp/js/):
 				<file name="AnimatedExport.js" />
 				<file name="Mp4Encoder.js" />
 				<file name="AnimationExport.js" />
+			</sources>
+
+			<!-- Paths Explorer integration at compile base.min.js components (for app)-->
+			<sources dir="${war.dir}/js/diagramly">
+				<file name="PathsExplorer.js" />
 			</sources>
 		</jscomp>
 
@@ -677,7 +681,6 @@ OUTPUT FILES (in src/main/webapp/js/):
 				<file name="PanelHost.js" />
 				<file name="TouchSupport.js" />
 				<file name="PreviewDialog.js" />
-				<file name="PathsExplorer.js" />
 				<file name="TemplateBrowser.js" />
 				<file name="StartScreen.js" />
 				<file name="EditStyle.js" />
@@ -717,6 +720,11 @@ OUTPUT FILES (in src/main/webapp/js/):
 			</sources>
 			<sources dir="${war.dir}/js/diagramly/tidy">
 				<file name="TidyActions.js" />
+			</sources>
+
+			<!-- Paths Explorer integration at step 9: Compile full app with cloud integrations -->
+			<sources dir="${war.dir}/js/diagramly">
+				<file name="PathsExplorer.js" />
 			</sources>
 		</jscomp>
 
